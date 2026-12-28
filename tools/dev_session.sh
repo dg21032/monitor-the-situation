@@ -2,9 +2,9 @@
 # Keeps one Mac busy with the `dev` branch: build, unit tests, a few pictures, then wait for the next push.
 # Results go to the `dev-results` branch. Ends after 15 idle minutes or 2.5 hours.
 APP=com.dg21032.monitorthesituation
-start=$(date +%s); idle=$start; done_sha=""
+start=${DEV_START:-$(date +%s)}; idle=$(date +%s); done_sha=""
 D=$(xcrun simctl list devices available | grep 'iPhone Duo' | tail -1 | grep -oE '[0-9A-F-]{36}')
-booted=""
+booted=${DEV_BOOTED:-}
 fast="ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO"
 out=$RUNNER_TEMP/results; rm -rf "$out"; git init -q "$out"
 git -C "$out" config user.name github-actions; git -C "$out" config user.email github-actions@users.noreply.github.com
@@ -20,7 +20,10 @@ while :; do
     [ $((now - idle)) -gt 900 ] || [ $((now - start)) -gt 9000 ] && break
     sleep 5; continue
   fi
-  git checkout -qf FETCH_HEAD; rm -rf "$out"/*.txt "$out"/shots; mkdir -p "$out/shots"
+  before=$(git hash-object tools/dev_session.sh); git checkout -qf FETCH_HEAD
+  # A push may change this script too. Start over with the new one.
+  [ "$before" = "$(git hash-object tools/dev_session.sh)" ] || DEV_START=$start DEV_BOOTED=$booted exec bash tools/dev_session.sh
+  rm -rf "$out"/*.txt "$out"/shots; mkdir -p "$out/shots"
   echo "$sha" > "$out/sha.txt"
   if xcodebuild build-for-testing -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -derivedDataPath build \
       -destination 'generic/platform=iOS Simulator' $fast > build.log 2>&1; then
@@ -43,6 +46,11 @@ while :; do
       xcrun simctl launch --terminate-running-process "$D" $APP -skipIntro YES $args < /dev/null > /dev/null
       sleep "$wait"; HINGE_DEVICE=$D "$hinge/bin/hinge" screenshot "$out/shots/$name.png" < /dev/null >> "$out/shots.txt" 2>&1
     done < tools/dev_shots.txt
+    publish "Pictures ${sha::7}"
+    # Slow screen tests, only the ones named here.
+    only=$(sed '/^$/d; s/^/-only-testing:MonitorTheSituationUITests\//' tools/dev_ui_tests.txt)
+    [ -n "$only" ] && xcodebuild test-without-building -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -derivedDataPath build \
+      -destination "id=$D" $only CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|Executed|FAILED|SUCCEEDED" | sort -u | head -80 > "$out/ui.txt"
     echo "ALL DONE $(( $(date +%s) - now ))s" >> "$out/result.txt"
   else
     { echo "BUILD FAILED"; grep "error:" build.log | sort -u | head -80; } > "$out/result.txt"
