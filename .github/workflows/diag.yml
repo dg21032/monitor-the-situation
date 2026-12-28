@@ -5,8 +5,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          B='https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Chokepoints_Data/FeatureServer/0/query'
-          for i in 1 2 3 4 5; do curl -sS "$B?where=portid%3D%27chokepoint6%27&outFields=date,n_total,n_tanker,n_cargo&orderByFields=date%20DESC&resultRecordCount=400&returnGeometry=false&f=json" -o a.json; head -c 200 a.json | sed 's/^/XXX a /'; echo; grep -q '"error"' a.json || break; sleep 50; done
-          python3 -c "import json;d=json.load(open('a.json'));f=d['features'];print('XXX',len(f),[x['attributes'] for x in f[:4]],f[-1])"
-          for i in 1 2 3 4 5; do curl -sS "$B?where=date%3D%28select%20max%28date%29%20from%20Daily_Chokepoints_Data%29%20OR%20date%3E%3DCURRENT_TIMESTAMP-20&outFields=portname,portid&returnDistinctValues=true&returnGeometry=false&f=json" -o b.json; grep -q '"error"' b.json || break; head -c 300 b.json | sed 's/^/XXX b /'; echo; sleep 50; done
-          python3 -c "import json;d=json.load(open('b.json'));print('XXX',sorted((x['attributes']['portid'],x['attributes']['portname']) for x in d['features']))"
+          UA='MonitorTheSituation/1.0 (+https://github.com/dg21032/monitor-the-situation)'
+          for u in https://straits.live/api/v1/transits https://straits.live/api/v1/chokepoints https://straits.live/data/transits.csv https://datahub.io/core/shipping-chokepoints/datapackage.json; do
+            echo "XXX == $u"; curl -sSL -m 40 -A "$UA" -w '\nXXX status %{http_code} size %{size_download}\n' "$u" -o o || true; head -c 1500 o | tr '\n' '~' | sed 's/^/XXX /'; echo; echo; tail -c 500 o | tr '\n' '~' | sed 's/^/XXX tail /'; echo; done
