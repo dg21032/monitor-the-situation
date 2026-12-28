@@ -22,6 +22,8 @@ struct Board: Identifiable, Codable, Hashable, Sendable {
     /// Items whose text contains any of these are dropped.
     var mutedTerms: [String] = []
     var refreshMinutes: Int = 5
+    /// Hex color such as "E6F24A". Nil uses the app accent. Optional so that boards saved before it still load.
+    var tint: String?
 
     var sourceIDs: [String] {
         var seen = Set<String>()
@@ -37,7 +39,7 @@ struct Board: Identifiable, Codable, Hashable, Sendable {
 // MARK: - Modules
 
 enum ModuleKind: String, Codable, CaseIterable, Identifiable, Sendable {
-    case watchlist, portfolio, chart, feed, situation, media, hazards, volume, clocks, notes
+    case watchlist, portfolio, chart, compare, world, calendar, feed, situation, media, hazards, volume, clocks, notes
     var id: String { rawValue }
 
     var label: String {
@@ -45,6 +47,9 @@ enum ModuleKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .watchlist: "Watchlist"
         case .portfolio: "Portfolio"
         case .chart: "Chart"
+        case .compare: "Compare"
+        case .world: "World markets"
+        case .calendar: "Economic calendar"
         case .feed: "News feed"
         case .situation: "Situation tracker"
         case .media: "Media"
@@ -60,6 +65,9 @@ enum ModuleKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .watchlist: "list.bullet.rectangle"
         case .portfolio: "briefcase"
         case .chart: "chart.xyaxis.line"
+        case .compare: "chart.line.uptrend.xyaxis"
+        case .world: "globe"
+        case .calendar: "calendar"
         case .feed: "newspaper"
         case .situation: "scope"
         case .media: "play.rectangle"
@@ -75,6 +83,9 @@ enum ModuleKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .watchlist: "Prices for the symbols you follow"
         case .portfolio: "Holdings, day change and total return"
         case .chart: "Price history for one symbol"
+        case .compare: "Up to five symbols on one chart"
+        case .world: "Indexes, rates, currencies and commodities"
+        case .calendar: "US data releases and Fed dates"
         case .feed: "Headlines from the outlets you pick"
         case .situation: "One story tracked across all outlets"
         case .media: "Video and image-led coverage"
@@ -123,7 +134,7 @@ enum ModuleSpan: String, Codable, CaseIterable, Identifiable, Sendable {
 }
 
 enum ChartRange: String, Codable, CaseIterable, Identifiable, Sendable {
-    case day = "1D", week = "1W", month = "1M", year = "1Y"
+    case day = "1D", week = "1W", month = "1M", year = "1Y", fiveYears = "5Y"
     var id: String { rawValue }
 }
 
@@ -174,6 +185,8 @@ struct Quote: Identifiable, Codable, Hashable, Sendable {
     var previousClose: Double
     var currency: String = "USD"
     var points: [PricePoint] = []
+    /// Open, high, low, close and volume. Optional so that quotes saved before it still load.
+    var bars: [PriceBar]? = nil
     var asOf: Date
     var id: String { symbol }
     var change: Double { price - previousClose }
@@ -184,6 +197,16 @@ struct Quote: Identifiable, Codable, Hashable, Sendable {
 struct PricePoint: Codable, Hashable, Identifiable, Sendable {
     var date: Date
     var value: Double
+    var id: Date { date }
+}
+
+struct PriceBar: Codable, Hashable, Identifiable, Sendable {
+    var date: Date
+    var open: Double
+    var high: Double
+    var low: Double
+    var close: Double
+    var volume: Double
     var id: Date { date }
 }
 

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Inner display: rail, then the board with its Stream or a second board beside it.
+/// Inner display: rail, then the board with its Brief or a second board beside it.
 struct DuoShell: View {
     @Environment(BoardStore.self) private var boards
     @Environment(ShellState.self) private var shell
@@ -62,7 +62,7 @@ struct DuoShell: View {
             PairedPane(board: other)
                 .id(other.id)
         } else {
-            StreamPane(board: board, isOnScreen: true)
+            BriefPane(board: board, isOnScreen: true)
                 .id(board.id)
                 .transition(.opacity)
         }

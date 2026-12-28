@@ -53,7 +53,8 @@ struct MarketClient: QuoteProviding {
         case .day: window = ("1d", "5m")
         case .week: window = ("5d", "30m")
         case .month: window = ("1mo", "1d")
-        case .year: window = ("1y", "1wk")
+        case .year: window = ("1y", "1d")
+        case .fiveYears: window = ("5y", "1wk")
         }
         return URL(string: "https://query1.finance.yahoo.com/v8/finance/chart/\(encoded)?range=\(window.range)&interval=\(window.interval)")
     }

@@ -22,6 +22,8 @@ enum BoardTemplates {
     static func markets() -> Board {
         Board(name: "Markets", code: "MKT", symbol: "chart.line.uptrend.xyaxis", kind: .standing, modules: [
             Module(title: "S&P 500", kind: .chart, priority: .primary, span: .wide, config: ModuleConfig(symbols: ["^GSPC"])),
+            Module(title: "World markets", kind: .world, priority: .secondary, span: .tall),
+            Module(title: "Calendar", kind: .calendar, priority: .secondary, span: .wide),
             Module(title: "Watchlist", kind: .watchlist, priority: .primary, span: .tall,
                    config: ModuleConfig(symbols: ["^GSPC", "^IXIC", "^VIX", "^TNX", "CL=F", "GC=F", "NVDA", "MSFT", "BTC-USD"])),
             Module(title: "Market news", kind: .feed, priority: .secondary, span: .tall,

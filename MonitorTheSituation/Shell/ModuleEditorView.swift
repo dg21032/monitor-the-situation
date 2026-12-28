@@ -48,6 +48,9 @@ struct ModuleEditorView: View {
         case .chart:
             symbolsSection(title: "Symbol", prompt: "^GSPC", limit: 1)
             rangeSection
+        case .compare:
+            symbolsSection(title: "Symbols, up to 5", prompt: "NVDA, AMD, ^GSPC", limit: 5)
+            rangeSection
         case .feed:
             sourceSections
         case .media:
@@ -57,7 +60,7 @@ struct ModuleEditorView: View {
             querySection
         case .clocks:
             TimeZoneSection(ids: $module.config.timeZoneIDs)
-        case .portfolio, .hazards, .notes:
+        case .portfolio, .world, .calendar, .hazards, .notes:
             EmptyView()
         }
     }

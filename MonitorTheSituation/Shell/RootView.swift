@@ -35,7 +35,7 @@ struct RootView: View {
         if let code = defaults.string(forKey: "board"), let board = boards.boards.first(where: { $0.code == code }) {
             boards.select(board.id)
         }
-        if defaults.bool(forKey: "stream"), let id = boards.selectedID { shell.streamBoards.insert(id) }
+        if defaults.bool(forKey: "stream"), let id = boards.selectedID { shell.briefBoards.insert(id) }
         if defaults.string(forKey: "sheet") == "overview" { shell.sheet = .overview }
         if let number = Int(defaults.string(forKey: "detail") ?? ""), let board = boards.selected,
            board.modules.indices.contains(number) {
@@ -118,6 +118,14 @@ struct RootView: View {
                 NewBoardView()
             case .settings:
                 SettingsView()
+            case .command:
+                CommandBarView()
+            case .alerts:
+                AlertsView()
+            case .themes:
+                ThemeSettingsView()
+            case .company(let symbol):
+                CompanyView(symbol: symbol)
             case .editBoard(let id):
                 if let board = boards.board(id) {
                     BoardEditorView(board: board)

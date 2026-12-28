@@ -34,6 +34,20 @@ protocol VolumeProviding: Sendable {
     func volume(for query: String) async throws -> [VolumePoint]
 }
 
+protocol CompanyProviding: Sendable {
+    /// Throws `ServiceError.noData` for anything that does not file with the SEC.
+    func company(symbol: String) async throws -> CompanyProfile
+}
+
+protocol SymbolSearching: Sendable {
+    func search(_ text: String) async throws -> [SymbolMatch]
+}
+
+protocol CalendarProviding: Sendable {
+    /// Oldest first. One source failing does not fail the rest.
+    func events(from start: Date, to end: Date) async throws -> [EconomicEvent]
+}
+
 struct AnalysisInput: Sendable {
     var board: Board
     /// Everything currently held for the board, newest first.

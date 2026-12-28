@@ -112,11 +112,15 @@ extension FeedStore {
         case .chart:
             guard let symbol = module.config.symbols.first else { return false }
             return chart(symbol: symbol, range: module.config.range) != nil
+        case .compare:
+            return module.config.symbols.contains { chart(symbol: $0, range: module.config.range) != nil }
+        case .world:
+            return WorldMarkets.symbols.contains { quotes[$0] != nil }
         case .feed, .situation, .media, .hazards:
             return !items(for: module, on: board).isEmpty
         case .volume:
             return !(volumes[module.config.query] ?? []).isEmpty
-        case .clocks, .notes:
+        case .calendar, .clocks, .notes:
             return true
         }
     }

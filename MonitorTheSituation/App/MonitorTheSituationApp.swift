@@ -6,6 +6,7 @@ struct MonitorTheSituationApp: App {
     @State private var boards: BoardStore
     @State private var feed: FeedStore
     @State private var visits: VisitStore
+    @State private var desk: DeskStore
     @AppStorage("appearance") private var appearance = "dark"
 
     init() {
@@ -17,6 +18,7 @@ struct MonitorTheSituationApp: App {
         _boards = State(initialValue: BoardStore())
         _feed = State(initialValue: feed)
         _visits = State(initialValue: VisitStore())
+        _desk = State(initialValue: DeskStore(company: CompanyClient(), searcher: SymbolSearchClient(), calendar: CalendarClient()))
     }
 
     var body: some Scene {
@@ -26,6 +28,7 @@ struct MonitorTheSituationApp: App {
                 .environment(boards)
                 .environment(feed)
                 .environment(visits)
+                .environment(desk)
                 .preferredColorScheme(colorScheme)
                 .tint(Theme.ink)
         }

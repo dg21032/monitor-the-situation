@@ -1,0 +1,68 @@
+import Foundation
+import Observation
+
+/// Reference data that belongs to no board: companies, symbol search and the economic calendar.
+@MainActor
+@Observable
+final class DeskStore {
+    private(set) var companies: [String: CompanyProfile] = [:]
+    private(set) var companyErrors: [String: String] = [:]
+    /// Oldest first.
+    private(set) var events: [EconomicEvent] = []
+    private(set) var eventsError: String?
+    private(set) var eventsLoadedAt: Date?
+
+    private let company: any CompanyProviding
+    private let searcher: any SymbolSearching
+    private let calendar: any CalendarProviding
+    private let disk: DiskStore
+    private var loadingCompanies: Set<String> = []
+    private var isLoadingEvents = false
+
+    init(company: any CompanyProviding, searcher: any SymbolSearching, calendar: any CalendarProviding, disk: DiskStore = .shared) {
+        self.company = company
+        self.searcher = searcher
+        self.calendar = calendar
+        self.disk = disk
+        companies = disk.load("companies") ?? [:]
+        events = disk.load("events") ?? []
+    }
+
+    func isLoading(_ symbol: String) -> Bool { loadingCompanies.contains(symbol) }
+
+    /// Filings change daily at most, so a profile is kept for 12 hours.
+    func loadCompany(_ symbol: String, force: Bool = false) async {
+        if !force, let held = companies[symbol], Date.now.timeIntervalSince(held.fetchedAt) < 12 * 3600 { return }
+        guard loadingCompanies.insert(symbol).inserted else { return }
+        defer { loadingCompanies.remove(symbol) }
+        do {
+            companies[symbol] = try await company.company(symbol: symbol)
+            companyErrors[symbol] = nil
+            disk.save(companies, as: "companies")
+        } catch is CancellationError {
+            return
+        } catch {
+            companyErrors[symbol] = (error as? ServiceError)?.errorDescription ?? "Could not load this company."
+        }
+    }
+
+    func search(_ text: String) async throws -> [SymbolMatch] { try await searcher.search(text) }
+
+    /// Covers one week back and 60 days ahead. Schedules rarely change, so they are kept for 12 hours.
+    func loadEvents(force: Bool = false) async {
+        if !force, let last = eventsLoadedAt, Date.now.timeIntervalSince(last) < 12 * 3600 { return }
+        guard !isLoadingEvents else { return }
+        isLoadingEvents = true
+        defer { isLoadingEvents = false }
+        do {
+            events = try await calendar.events(from: Date.now.addingTimeInterval(-7 * 86_400), to: Date.now.addingTimeInterval(60 * 86_400))
+            eventsLoadedAt = .now
+            eventsError = nil
+            disk.save(events, as: "events")
+        } catch is CancellationError {
+            return
+        } catch {
+            eventsError = (error as? ServiceError)?.errorDescription ?? "Could not load the calendar."
+        }
+    }
+}

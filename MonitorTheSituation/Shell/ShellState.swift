@@ -8,7 +8,8 @@ struct ModuleRef: Hashable {
 }
 
 enum ShellSheet: Identifiable, Hashable {
-    case overview, newBoard, settings
+    case overview, newBoard, settings, command, alerts, themes
+    case company(symbol: String)
     case editBoard(UUID)
     case story(boardID: UUID, storyID: String)
     case followStory(boardID: UUID, storyID: String)
@@ -18,6 +19,10 @@ enum ShellSheet: Identifiable, Hashable {
         case .overview: "overview"
         case .newBoard: "newBoard"
         case .settings: "settings"
+        case .command: "command"
+        case .alerts: "alerts"
+        case .themes: "themes"
+        case .company(let symbol): "company-\(symbol)"
         case .editBoard(let id): "edit-\(id.uuidString)"
         case .story(let boardID, let storyID): "story-\(boardID.uuidString)-\(storyID)"
         case .followStory(let boardID, let storyID): "follow-\(boardID.uuidString)-\(storyID)"
@@ -31,8 +36,8 @@ enum ShellSheet: Identifiable, Hashable {
 final class ShellState {
     var sheet: ShellSheet?
     var detail: ModuleRef?
-    /// Boards showing the Stream instead of tiles on a compact display.
-    var streamBoards: Set<UUID> = []
+    /// Boards showing the Brief instead of tiles on a compact display.
+    var briefBoards: Set<UUID> = []
     /// "Show beside: Nothing" on a wide display.
     var hidesSecondary = false
 }

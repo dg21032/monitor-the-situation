@@ -38,6 +38,8 @@ final class FeedStore {
     /// Saved data is shown at once but always refreshed.
     private var attemptedAt: [UUID: Date] = [:]
     private var forgotten: Set<UUID> = []
+    /// Called after each successful refresh, once its report is filed.
+    @ObservationIgnored var onRefresh: (@MainActor (Board) -> Void)?
     private var volumeLoadedAt: [String: Date] = [:]
 
     private let feeds: any FeedProviding
@@ -163,6 +165,7 @@ final class FeedStore {
         let isUpdated = succeeded || !failed
         attemptedAt[board.id] = isUpdated ? .now : Date.now.addingTimeInterval(60 - Double(board.refreshMinutes) * 60)
         await fileReport(for: board, isUpdated: isUpdated)
+        if isUpdated { onRefresh?(board) }
     }
 
     private var pending: [UUID: [UUID: [SignalItem]]] = [:]
@@ -181,6 +184,12 @@ final class FeedStore {
                     try await loadChart(symbol: symbol, range: module.config.range)
                     outcome = true
                 }
+            case .compare:
+                let symbols = Array(module.config.symbols.prefix(5))
+                for symbol in symbols { try await loadChart(symbol: symbol, range: module.config.range) }
+                outcome = symbols.isEmpty ? nil : true
+            case .world:
+                outcome = try await loadQuotes(WorldMarkets.symbols)
             case .feed:
                 collect(try await loadSources(module.config.sourceIDs), module, board)
                 outcome = hasSources(module) ? true : nil
@@ -200,7 +209,7 @@ final class FeedStore {
                 outcome = true
             case .volume:
                 outcome = try await loadVolume(module.config.query)
-            case .clocks, .notes:
+            case .calendar, .clocks, .notes:
                 break
             }
             moduleErrors[module.id] = nil
