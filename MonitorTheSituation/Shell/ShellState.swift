@@ -10,6 +10,8 @@ struct ModuleRef: Hashable {
 enum ShellSheet: Identifiable, Hashable {
     case overview, newBoard, settings
     case editBoard(UUID)
+    case story(boardID: UUID, storyID: String)
+    case followStory(boardID: UUID, storyID: String)
 
     var id: String {
         switch self {
@@ -17,6 +19,8 @@ enum ShellSheet: Identifiable, Hashable {
         case .newBoard: "newBoard"
         case .settings: "settings"
         case .editBoard(let id): "edit-\(id.uuidString)"
+        case .story(let boardID, let storyID): "story-\(boardID.uuidString)-\(storyID)"
+        case .followStory(let boardID, let storyID): "follow-\(boardID.uuidString)-\(storyID)"
         }
     }
 }

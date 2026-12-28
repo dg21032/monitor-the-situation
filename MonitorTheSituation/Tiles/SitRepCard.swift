@@ -6,6 +6,7 @@ struct SitRepCard: View {
     var isExpanded: Bool
 
     @Environment(FeedStore.self) private var feed
+    @Environment(ShellState.self) private var shell
     @State private var openID: String? = nil
 
     init(report: SitRep, board: Board, isExpanded: Bool) {
@@ -71,9 +72,20 @@ struct SitRepCard: View {
                 Hairline()
                 developmentButton(development)
                 if openID == development.id {
+                    storyButton(development)
                     sources(development)
                 }
             }
+        }
+    }
+
+    @ViewBuilder private func storyButton(_ development: Development) -> some View {
+        if feed.thread(development.id, on: board.id) != nil {
+            Button("Open story file") {
+                shell.sheet = .story(boardID: board.id, storyID: development.id)
+            }
+            .buttonStyle(SquareButtonStyle())
+            .padding(.bottom, Theme.gap)
         }
     }
 

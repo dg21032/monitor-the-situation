@@ -3,6 +3,7 @@ import SwiftUI
 /// Every board at once.
 struct OverviewView: View {
     @Environment(BoardStore.self) private var boards
+    @Environment(FeedStore.self) private var feed
     @Environment(ShellState.self) private var shell
     @Environment(\.dismiss) private var dismiss
     @State private var pendingDelete: Board? = nil
@@ -34,12 +35,18 @@ struct OverviewView: View {
                 }
             }
             .alert("Delete board?", isPresented: isConfirmingDelete, presenting: pendingDelete) { board in
-                Button("Delete", role: .destructive) { boards.delete(board.id) }
+                Button("Delete", role: .destructive) { delete(board.id) }
                 Button("Cancel", role: .cancel) {}
             } message: { board in
                 Text("\(board.name) and its modules will be removed.")
             }
         }
+    }
+
+    private func delete(_ id: UUID) {
+        boards.delete(id)
+        // The last board cannot be deleted, so keep its data if it is still there.
+        if boards.board(id) == nil { feed.forget(id) }
     }
 
     private var isConfirmingDelete: Binding<Bool> {

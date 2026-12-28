@@ -33,10 +33,17 @@ jobs:
             show -board $b; sleep 12; hinge screenshot shots/closed-$b.png
             show -board $b -stream YES; sleep 6; hinge screenshot shots/closed-$b-stream.png
           done
+          show -board STR -story YES; sleep 14; hinge screenshot shots/story-STR.png
+          show -board NAT -story YES; sleep 14; hinge screenshot shots/story-NAT.png
+          show -board FAV -away 180; sleep 14; hinge screenshot shots/away-FAV.png
+          show -board FAV -follow YES; sleep 14; hinge screenshot shots/follow-FAV.png
           show -sheet overview; sleep 6; hinge screenshot shots/closed-overview.png
           for d in 'MKT 1' 'STR 1' 'STR 2' 'NAT 0'; do set -- $d; show -board $1 -detail $2; sleep 25; hinge screenshot shots/detail-$1-$2.png; done
           hinge open --wait || sleep 5
           for b in FAV MKT NAT STR; do show -board $b; sleep 10; hinge screenshot shots/open-$b.png; done
+          show -board NAT -away 180; sleep 12; hinge screenshot shots/open-away.png
+          show -board STR -story YES; sleep 12; hinge screenshot shots/open-story.png
+          show -board STR; sleep 6
           hinge 100; sleep 4; hinge screenshot shots/half.png
           dir=$(xcrun simctl get_app_container "$HINGE_DEVICE" "$APP" data)/Library/Application\ Support/MonitorTheSituation
           python3 - "$dir" > shots/data.txt <<'PY'

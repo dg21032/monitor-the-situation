@@ -5,6 +5,7 @@ import UIKit
 struct RootView: View {
     @Environment(BoardStore.self) private var boards
     @Environment(FeedStore.self) private var feed
+    @Environment(VisitStore.self) private var visits
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
 
@@ -23,13 +24,13 @@ struct RootView: View {
                 AppRouter.shared.handle(url)
             }
             #if DEBUG
-            .task { applyLaunchArguments() }
+            .task { await applyLaunchArguments() }
             #endif
     }
 
     #if DEBUG
-    /// For screenshots: `-board MKT -stream YES -detail 0 -sheet overview`.
-    private func applyLaunchArguments() {
+    /// For screenshots: `-board MKT -stream YES -detail 0 -sheet overview -away 180 -story YES -follow YES`.
+    private func applyLaunchArguments() async {
         let defaults = UserDefaults.standard
         if let code = defaults.string(forKey: "board"), let board = boards.boards.first(where: { $0.code == code }) {
             boards.select(board.id)
@@ -39,6 +40,24 @@ struct RootView: View {
         if let number = Int(defaults.string(forKey: "detail") ?? ""), let board = boards.selected,
            board.modules.indices.contains(number) {
             shell.detail = ModuleRef(boardID: board.id, moduleID: board.modules[number].id)
+        }
+        if let minutes = Int(defaults.string(forKey: "away") ?? ""), let id = boards.selectedID {
+            visits.backdate(id, minutes: minutes)
+        }
+        if defaults.bool(forKey: "story") { await openTopStory(follow: false) }
+        if defaults.bool(forKey: "follow") { await openTopStory(follow: true) }
+    }
+
+    /// Waits up to 30 seconds for the top development to have a thread.
+    private func openTopStory(follow: Bool) async {
+        for _ in 0..<60 {
+            if let board = boards.selected, let top = feed.latestReport(board.id)?.developments.first,
+               feed.thread(top.id, on: board.id) != nil {
+                shell.sheet = follow ? .followStory(boardID: board.id, storyID: top.id) : .story(boardID: board.id, storyID: top.id)
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(500))
+            if Task.isCancelled { return }
         }
     }
     #endif
@@ -59,7 +78,8 @@ struct RootView: View {
             .onChange(of: boards.isFocused && scenePhase == .active, initial: true) { _, keepAwake in
                 UIApplication.shared.isIdleTimerDisabled = keepAwake
             }
-            .onChange(of: boards.selectedID) { _, _ in
+            .onChange(of: boards.selectedID) { old, new in
+                moveVisit(from: old, to: new)
                 selectionChanged()
             }
             .onChange(of: boards.isFocused) { _, isFocused in
@@ -102,6 +122,10 @@ struct RootView: View {
                 if let board = boards.board(id) {
                     BoardEditorView(board: board)
                 }
+            case .story(let boardID, let storyID):
+                StoryFileView(boardID: boardID, storyID: storyID)
+            case .followStory(let boardID, let storyID):
+                FollowStoryView(boardID: boardID, storyID: storyID)
             }
         }
         .environment(shell)
@@ -111,12 +135,27 @@ struct RootView: View {
         switch phase {
         case .active:
             refresher.start(boards: boards, feed: feed)
+            if let id = boards.selectedID { visits.arrive(id) }
         case .background:
+            leaveVisit(boards.selectedID)
             refresher.stop()
             UIApplication.shared.isIdleTimerDisabled = false
         default:
             break
         }
+    }
+
+    private func moveVisit(from old: UUID?, to new: UUID?) {
+        // In the background the visit has already ended. The next activation arrives.
+        guard scenePhase != .background else { return }
+        leaveVisit(old)
+        if let new { visits.arrive(new) }
+    }
+
+    /// Only a board that was being looked at gets a new mark.
+    private func leaveVisit(_ id: UUID?) {
+        guard let board = boards.board(id), visits.isVisiting(board.id) else { return }
+        visits.leave(board.id, prices: feed.prices(for: board))
     }
 
     private func selectionChanged() {

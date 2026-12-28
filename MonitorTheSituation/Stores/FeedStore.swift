@@ -33,8 +33,11 @@ final class FeedStore {
     /// Last failure per module, cleared on success.
     private(set) var moduleErrors: [UUID: String] = [:]
     private(set) var refreshing: Set<UUID> = []
-    /// Boards loaded since launch. Saved data is shown at once but always refreshed.
-    private var refreshedThisLaunch: Set<UUID> = []
+    private(set) var threads: [UUID: [StoryThread]] = [:]
+    /// When each board last finished a refresh since launch, whether or not anything loaded.
+    /// Saved data is shown at once but always refreshed.
+    private var attemptedAt: [UUID: Date] = [:]
+    private var forgotten: Set<UUID> = []
     private var volumeLoadedAt: [String: Date] = [:]
 
     private let feeds: any FeedProviding
@@ -74,6 +77,35 @@ final class FeedStore {
 
     func latestReport(_ boardID: UUID) -> SitRep? { states[boardID]?.reports.first }
 
+    func thread(_ developmentID: String, on boardID: UUID) -> StoryThread? {
+        threads[boardID]?.first { $0.aliases.contains(developmentID) }
+    }
+
+    /// Latest known price for the board's symbols, and for holdings if it has a portfolio.
+    func prices(for board: Board) -> [String: Double] {
+        var symbols = board.symbols
+        if board.modules.contains(where: { $0.kind == .portfolio }) { symbols += library.positions.map(\.symbol) }
+        var result: [String: Double] = [:]
+        for symbol in symbols {
+            // A chart-only symbol has no row quote, so take whichever price is newest.
+            let charted = ChartRange.allCases.compactMap { chart(symbol: symbol, range: $0) }
+            let held = (quotes[symbol].map { [$0] } ?? []) + charted
+            if let newest = held.max(by: { $0.asOf < $1.asOf }) { result[symbol] = newest.price }
+        }
+        return result
+    }
+
+    /// For a deleted board. A refresh still running for it saves nothing.
+    func forget(_ boardID: UUID) {
+        forgotten.insert(boardID)
+        states[boardID] = nil
+        threads[boardID] = nil
+        attemptedAt[boardID] = nil
+        pending[boardID] = nil
+        disk.remove("board-\(boardID.uuidString)")
+        disk.remove("threads-\(boardID.uuidString)")
+    }
+
     func hasUnread(_ boardID: UUID) -> Bool {
         guard let state = states[boardID], let latest = state.reports.first else { return false }
         return latest.newItemCount > 0 && latest.createdAt > (state.seenAt ?? .distantPast)
@@ -90,75 +122,108 @@ final class FeedStore {
     func loadFromDisk(_ boards: [Board]) {
         for board in boards where states[board.id] == nil {
             let saved: BoardState? = disk.load("board-\(board.id.uuidString)")
-            states[board.id] = saved ?? BoardState()
+            let state = saved ?? BoardState()
+            states[board.id] = state
+            let stored: [StoryThread]? = disk.load("threads-\(board.id.uuidString)")
+            threads[board.id] = stored ?? StoryLedger.replay(state.reports, items: state.items)
         }
     }
 
     func isStale(_ board: Board, now: Date = .now) -> Bool {
-        guard refreshedThisLaunch.contains(board.id), let last = states[board.id]?.refreshedAt else { return true }
+        guard let last = attemptedAt[board.id] else { return true }
         return now.timeIntervalSince(last) >= Double(board.refreshMinutes) * 60
     }
 
     func refresh(_ board: Board) async {
-        guard !refreshing.contains(board.id) else { return }
+        guard !refreshing.contains(board.id), !forgotten.contains(board.id) else { return }
         refreshing.insert(board.id)
         defer { refreshing.remove(board.id) }
         // A cancelled pass can leave loads behind, possibly from an older query.
         pending[board.id] = nil
 
         // Each load hops to the main actor and suspends on the network, so the modules overlap.
-        await withTaskGroup(of: Void.self) { group in
+        var succeeded = false
+        var failed = false
+        await withTaskGroup(of: Bool?.self) { group in
             for module in board.modules {
                 group.addTask { await self.load(module, on: board) }
             }
+            for await outcome in group {
+                if outcome == true { succeeded = true }
+                if outcome == false { failed = true }
+            }
         }
         if Task.isCancelled { return }
-        refreshedThisLaunch.insert(board.id)
         saveNumbers()
-        await fileReport(for: board)
+        if forgotten.contains(board.id) {
+            pending[board.id] = nil
+            return
+        }
+        // A board with nothing to fetch is up to date. One where every fetch failed is not, and tries again in a minute.
+        let isUpdated = succeeded || !failed
+        attemptedAt[board.id] = isUpdated ? .now : Date.now.addingTimeInterval(60 - Double(board.refreshMinutes) * 60)
+        await fileReport(for: board, isUpdated: isUpdated)
     }
 
     private var pending: [UUID: [UUID: [SignalItem]]] = [:]
 
-    private func load(_ module: Module, on board: Board) async {
+    /// True when the module fetched something, false when its fetch failed, nil when it had nothing to fetch.
+    private func load(_ module: Module, on board: Board) async -> Bool? {
+        var outcome: Bool?
         do {
             switch module.kind {
             case .watchlist:
-                try await loadQuotes(module.config.symbols)
+                outcome = try await loadQuotes(module.config.symbols)
             case .portfolio:
-                try await loadQuotes(library.positions.map(\.symbol))
+                outcome = try await loadQuotes(library.positions.map(\.symbol))
             case .chart:
-                if let symbol = module.config.symbols.first { try await loadChart(symbol: symbol, range: module.config.range) }
+                if let symbol = module.config.symbols.first {
+                    try await loadChart(symbol: symbol, range: module.config.range)
+                    outcome = true
+                }
             case .feed:
                 collect(try await loadSources(module.config.sourceIDs), module, board)
+                outcome = hasSources(module) ? true : nil
             case .media:
                 let all = try await loadSources(module.config.sourceIDs)
                 let terms = Self.terms(in: module.config.query)
                 let matching = terms.isEmpty ? all : all.filter { Self.matches($0, terms) }
                 collect(matching, module, board)
+                outcome = hasSources(module) ? true : nil
             case .situation:
-                if !module.config.query.isEmpty { collect(try await feeds.search(module.config.query), module, board) }
+                if !module.config.query.isEmpty {
+                    collect(try await feeds.search(module.config.query), module, board)
+                    outcome = true
+                }
             case .hazards:
                 collect(try await hazards.hazards(), module, board)
+                outcome = true
             case .volume:
-                try await loadVolume(module.config.query)
+                outcome = try await loadVolume(module.config.query)
             case .clocks, .notes:
                 break
             }
             moduleErrors[module.id] = nil
         } catch is CancellationError {
-            return
+            return nil
         } catch {
             moduleErrors[module.id] = (error as? ServiceError)?.errorDescription ?? "Could not load this module."
+            return false
         }
+        return outcome
+    }
+
+    private func hasSources(_ module: Module) -> Bool {
+        module.config.sourceIDs.contains { library.source($0) != nil }
     }
 
     /// The source updates every 15 minutes and refuses frequent callers.
-    private func loadVolume(_ query: String) async throws {
-        guard !query.isEmpty else { return }
-        if let last = volumeLoadedAt[query], Date.now.timeIntervalSince(last) < 900 { return }
+    private func loadVolume(_ query: String) async throws -> Bool? {
+        guard !query.isEmpty else { return nil }
+        if let last = volumeLoadedAt[query], Date.now.timeIntervalSince(last) < 900 { return nil }
         volumes[query] = try await coverage.volume(for: query)
         volumeLoadedAt[query] = .now
+        return true
     }
 
     func loadChart(symbol: String, range: ChartRange) async throws {
@@ -170,11 +235,12 @@ final class FeedStore {
     private static func chartKey(_ symbol: String, _ range: ChartRange) -> String { "\(symbol)|\(range.rawValue)" }
 
     /// For a symbol added outside a board refresh. A failure leaves the row marked as having no quote.
-    func loadPrices(_ symbols: [String]) async { try? await loadQuotes(symbols) }
+    func loadPrices(_ symbols: [String]) async { _ = try? await loadQuotes(symbols) }
 
     /// One bad symbol does not fail the rest. Throws only when none loaded.
-    private func loadQuotes(_ symbols: [String]) async throws {
-        guard !symbols.isEmpty else { return }
+    /// Returns nil when every price was recent enough to skip the network.
+    private func loadQuotes(_ symbols: [String]) async throws -> Bool? {
+        guard !symbols.isEmpty else { return nil }
         var loaded = 0
         var failure: Error?
         let market = self.market
@@ -182,7 +248,8 @@ final class FeedStore {
             guard let cached = quotes[symbol] else { return true }
             return Date.now.timeIntervalSince(cached.asOf) >= 20
         }
-        loaded = Set(symbols).count - wanted.count
+        let cachedCount = Set(symbols).count - wanted.count
+        loaded = cachedCount
         await withTaskGroup(of: Result<Quote, Error>.self) { group in
             for symbol in wanted {
                 group.addTask {
@@ -200,6 +267,7 @@ final class FeedStore {
             }
         }
         if loaded == 0, let failure { throw failure }
+        return wanted.isEmpty ? nil : loaded > cachedCount
     }
 
     private func loadSources(_ ids: [String]) async throws -> [SignalItem] {
@@ -234,7 +302,7 @@ final class FeedStore {
         pending[board.id, default: [:]][module.id] = kept
     }
 
-    private func fileReport(for board: Board) async {
+    private func fileReport(for board: Board, isUpdated: Bool) async {
         let incoming = pending.removeValue(forKey: board.id) ?? [:]
         var state = states[board.id] ?? BoardState()
         let now = Date.now
@@ -275,7 +343,7 @@ final class FeedStore {
         let held = Set(state.items.map(\.id))
         fresh.formIntersection(held)
         state.moduleItems = state.moduleItems.mapValues { $0.filter(held.contains) }
-        state.refreshedAt = now
+        if isUpdated { state.refreshedAt = now }
 
         let isFirst = state.reports.isEmpty
         // A first load where everything failed gets no report, so the next good one is still the baseline.
@@ -300,6 +368,7 @@ final class FeedStore {
         let items = state.items
         let analyzer = self.analyzer
         let draft = await Task.detached { analyzer.analyze(input) }.value
+        if forgotten.contains(board.id) { return }
 
         state.reports.insert(draft, at: 0)
         state.reports = Array(state.reports.prefix(Self.historyLimit))
@@ -307,6 +376,10 @@ final class FeedStore {
         state.seenAt = states[board.id]?.seenAt ?? state.seenAt
         states[board.id] = state
         persist(board.id)
+        // From the rules draft, so the thread does not depend on the model's wording.
+        let updated = StoryLedger.update(threads[board.id] ?? [], with: draft, items: items)
+        threads[board.id] = updated
+        disk.save(updated, as: "threads-\(board.id.uuidString)")
 
         // Show the rules-based report at once, then replace it if the model has something better.
         let rewritten = await writer.rewrite(draft, items: items, previous: previous)
