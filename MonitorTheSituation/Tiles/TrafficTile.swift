@@ -41,7 +41,7 @@ private struct TrafficMap: View {
         _selection = selection
         let center = CLLocationCoordinate2D(latitude: region.latitude, longitude: region.longitude)
         // The strait itself matters more than the edges of the circle.
-        let span = region.radius * 1852 * 1.3
+        let span = region.radius * 1852 * 1.6
         _position = State(initialValue: .region(MKCoordinateRegion(center: center, latitudinalMeters: span, longitudinalMeters: span)))
     }
 
@@ -299,6 +299,8 @@ struct TrafficDetail: View {
             TrafficMap(region: region, aircraft: aircraft, vessels: vessels, isInteractive: true, selection: $selection)
                 .id(region.id)
                 .frame(height: 340)
+                // A map draws under the safe area, where iPhone Duo keeps its clock.
+                .clipShape(Rectangle())
             Hairline()
             selected(snapshot)
             filters

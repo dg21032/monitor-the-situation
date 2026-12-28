@@ -43,6 +43,8 @@ while :; do
     # Each line: name, seconds to wait, launch arguments.
     while read -r name wait args; do
       [ -z "$name" ] && continue
+      # "@fold open" and "@fold close" change the display.
+      [ "$name" = "@fold" ] && { HINGE_DEVICE=$D "$hinge/bin/hinge" "$wait" --wait < /dev/null >> "$out/shots.txt" 2>&1; sleep 4; continue; }
       xcrun simctl launch --terminate-running-process "$D" $APP -skipIntro YES $args < /dev/null > /dev/null
       sleep "$wait"; HINGE_DEVICE=$D "$hinge/bin/hinge" screenshot "$out/shots/$name.png" < /dev/null >> "$out/shots.txt" 2>&1
     done < tools/dev_shots.txt

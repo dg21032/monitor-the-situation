@@ -1,3 +1,8 @@
-strait 30 -board STR
-traffic 25 -board STR -module traffic
-article 30 -board FAV -article YES
+traffic 22 -board STR -module traffic
+hazard 12 -board NAT -module hazards
+settings 6 -board MKT -sheet settings
+@fold open
+open-strait 25 -board STR
+open-traffic 18 -board STR -module traffic
+open-article 15 -board FAV -article YES
+@fold close
