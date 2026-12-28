@@ -165,7 +165,6 @@ final class FeedStore {
         let isUpdated = succeeded || !failed
         attemptedAt[board.id] = isUpdated ? .now : Date.now.addingTimeInterval(60 - Double(board.refreshMinutes) * 60)
         await fileReport(for: board, isUpdated: isUpdated)
-        if isUpdated { onRefresh?(board) }
     }
 
     private var pending: [UUID: [UUID: [SignalItem]]] = [:]
@@ -360,6 +359,7 @@ final class FeedStore {
         guard !fresh.isEmpty || (isFirst && !nothingLoaded) else {
             states[board.id] = state
             persist(board.id)
+            if isUpdated { onRefresh?(board) }
             return
         }
 
@@ -389,6 +389,8 @@ final class FeedStore {
         let updated = StoryLedger.update(threads[board.id] ?? [], with: draft, items: items)
         threads[board.id] = updated
         disk.save(updated, as: "threads-\(board.id.uuidString)")
+        // Before the rewrite below, which can take a while and changes only wording.
+        if isUpdated { onRefresh?(board) }
 
         // Show the rules-based report at once, then replace it if the model has something better.
         let rewritten = await writer.rewrite(draft, items: items, previous: previous)

@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Observation
 
@@ -8,7 +9,7 @@ struct ModuleRef: Hashable {
 }
 
 enum ShellSheet: Identifiable, Hashable {
-    case overview, newBoard, settings, command, alerts, themes
+    case overview, newBoard, settings, command, alerts, themes, intro
     case company(symbol: String)
     case editBoard(UUID)
     case story(boardID: UUID, storyID: String)
@@ -22,6 +23,7 @@ enum ShellSheet: Identifiable, Hashable {
         case .command: "command"
         case .alerts: "alerts"
         case .themes: "themes"
+        case .intro: "intro"
         case .company(let symbol): "company-\(symbol)"
         case .editBoard(let id): "edit-\(id.uuidString)"
         case .story(let boardID, let storyID): "story-\(boardID.uuidString)-\(storyID)"
@@ -40,4 +42,6 @@ final class ShellState {
     var briefBoards: Set<UUID> = []
     /// "Show beside: Nothing" on a wide display.
     var hidesSecondary = false
+    /// Where each board's tiles were left, so folding returns to about the same place.
+    @ObservationIgnored var scrollOffsets: [UUID: CGFloat] = [:]
 }

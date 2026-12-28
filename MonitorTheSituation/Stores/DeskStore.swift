@@ -55,8 +55,15 @@ final class DeskStore {
         isLoadingEvents = true
         defer { isLoadingEvents = false }
         do {
-            events = try await calendar.events(from: Date.now.addingTimeInterval(-7 * 86_400), to: Date.now.addingTimeInterval(60 * 86_400))
-            eventsLoadedAt = .now
+            let start = Date.now.addingTimeInterval(-7 * 86_400)
+            let loaded = try await calendar.events(from: start, to: Date.now.addingTimeInterval(60 * 86_400))
+            // A source that failed is missing from the result. Keep its saved dates and ask again in half an hour.
+            let answered = Set(loaded.map(\.source))
+            let kept = events.filter { !answered.contains($0.source) && $0.date >= start }
+            events = (loaded + kept).sorted { (a: EconomicEvent, b: EconomicEvent) -> Bool in
+                a.date != b.date ? a.date < b.date : a.id < b.id
+            }
+            eventsLoadedAt = kept.isEmpty ? .now : Date.now.addingTimeInterval(-11.5 * 3600)
             eventsError = nil
             disk.save(events, as: "events")
         } catch is CancellationError {

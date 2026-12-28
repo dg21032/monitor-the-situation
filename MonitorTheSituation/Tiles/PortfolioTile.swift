@@ -153,6 +153,14 @@ struct PortfolioDetail: View {
                 Hairline()
             }
             form
+            if summary.included > 0 {
+                Hairline()
+                PortfolioBreakdown(summary: summary)
+            }
+            Text("Prices may be delayed. Not investment advice.")
+                .font(.mtsCaption)
+                .foregroundStyle(Theme.muted)
+                .padding(Theme.gutter)
         }
     }
 
@@ -298,5 +306,194 @@ private struct PositionRow: View {
         } else {
             Text("No quote").font(.mtsCaption).foregroundStyle(Theme.muted)
         }
+    }
+}
+
+private struct PortfolioBreakdown: View {
+    let summary: TilePortfolioSummary
+    @Environment(FeedStore.self) private var feed
+    @Environment(LibraryStore.self) private var library
+    @Environment(DeskStore.self) private var desk
+    @State private var isLoadingHistory = true
+
+    private static let benchmarkSymbol = "^GSPC"
+
+    init(summary: TilePortfolioSummary) {
+        self.summary = summary
+    }
+
+    private var holdings: [PortfolioMath.Holding] {
+        PortfolioMath.holdings(positions: library.positions, quotes: feed.quotes, currency: summary.currency)
+    }
+
+    var body: some View {
+        let held = holdings
+        let symbols = held.map(\.symbol).sorted()
+        VStack(alignment: .leading, spacing: 16) {
+            drivers(held)
+            weights(held)
+            yearReturn(held)
+            industries(held)
+        }
+        .padding(Theme.gutter)
+        .task(id: symbols) { await loadHistory(symbols) }
+        .task(id: symbols) { await loadProfiles(symbols) }
+    }
+
+    private func heading(_ text: String) -> some View {
+        Text(text)
+            .font(.mtsHeadline)
+            .foregroundStyle(Theme.ink)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.mtsCaption).foregroundStyle(Theme.muted)
+    }
+
+    private func drivers(_ held: [PortfolioMath.Holding]) -> some View {
+        let ordered = PortfolioMath.drivers(held)
+        let largest = ordered.map { abs($0.dayChange) }.max() ?? 0
+        return VStack(alignment: .leading, spacing: 6) {
+            heading("What drove the day")
+            ForEach(ordered) { holding in
+                BarRow(name: holding.symbol, figure: summary.moneyChange(holding.dayChange),
+                       fraction: largest > 0 ? abs(holding.dayChange) / largest : 0,
+                       color: Theme.change(holding.dayChange))
+            }
+        }
+    }
+
+    private func weights(_ held: [PortfolioMath.Holding]) -> some View {
+        let shares = PortfolioMath.weights(held)
+        return VStack(alignment: .leading, spacing: 6) {
+            heading("Weight of each holding")
+            if let first = shares.first {
+                note("\(first.name) is the largest holding, at \(share(first.weight)) of the total.")
+            }
+            ForEach(shares) { item in
+                BarRow(name: item.name, figure: share(item.weight), fraction: item.weight, color: Theme.ink)
+            }
+        }
+    }
+
+    private func yearReturn(_ held: [PortfolioMath.Holding]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            heading("Past year against the S&P 500")
+            note("If you had held today's positions. Purchase dates are not known, so this is not your actual return. Price change only.")
+            if let result = comparison(held) {
+                returnLine("These holdings", result.portfolio)
+                returnLine("S&P 500", result.benchmark)
+                note("From \(result.start.formatted(date: .abbreviated, time: .omitted)).")
+                if result.included.count < held.count {
+                    note("\(held.count - result.included.count) left out, no price history.")
+                }
+                if summary.currency != "USD" {
+                    note("Holdings are in \(summary.currency) and the S&P 500 is in US dollars. Exchange rates are not applied.")
+                }
+            } else {
+                note(isLoadingHistory ? "Loading" : "No price history to compare.")
+            }
+        }
+    }
+
+    private func comparison(_ held: [PortfolioMath.Holding]) -> PortfolioMath.Comparison? {
+        var history: [String: [PricePoint]] = [:]
+        for holding in held {
+            history[holding.symbol] = feed.chart(symbol: holding.symbol, range: .year)?.points
+        }
+        let benchmark = feed.chart(symbol: Self.benchmarkSymbol, range: .year)?.points ?? []
+        return PortfolioMath.comparison(held, history: history, benchmark: benchmark)
+    }
+
+    private func returnLine(_ title: String, _ percent: Double) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                Text(title).font(.mtsBody).foregroundStyle(Theme.ink)
+                Spacer(minLength: 8)
+                Text(Fmt.percent(percent)).font(.mtsFigure).foregroundStyle(Theme.change(percent))
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.mtsBody).foregroundStyle(Theme.ink)
+                Text(Fmt.percent(percent)).font(.mtsFigure).foregroundStyle(Theme.change(percent))
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func industries(_ held: [PortfolioMath.Holding]) -> some View {
+        var names: [String: String] = [:]
+        for holding in held { names[holding.symbol] = desk.companies[holding.symbol]?.industry }
+        let mix = PortfolioMath.industryMix(held, industries: names)
+        let isLoading = held.contains { desk.isLoading($0.symbol) }
+        return VStack(alignment: .leading, spacing: 6) {
+            heading("Industry mix")
+            if isLoading { note("Loading industries") }
+            ForEach(mix) { item in
+                BarRow(name: item.name, figure: share(item.weight), fraction: item.weight, color: Theme.ink)
+            }
+        }
+    }
+
+    private func share(_ weight: Double) -> String {
+        weight.formatted(.percent.precision(.fractionLength(1)))
+    }
+
+    private func loadHistory(_ symbols: [String]) async {
+        isLoadingHistory = true
+        for symbol in symbols + [Self.benchmarkSymbol] {
+            if Task.isCancelled { return }
+            // A symbol that fails is reported as left out.
+            try? await feed.loadChart(symbol: symbol, range: .year)
+        }
+        isLoadingHistory = false
+    }
+
+    private func loadProfiles(_ symbols: [String]) async {
+        for symbol in symbols {
+            if Task.isCancelled { return }
+            await desk.loadCompany(symbol)
+        }
+    }
+}
+
+/// A named figure with a thin bar under it showing its size.
+private struct BarRow: View {
+    let name: String
+    let figure: String
+    /// 0...1
+    let fraction: Double
+    let color: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    title
+                    Spacer(minLength: 8)
+                    amount
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    title
+                    amount
+                }
+            }
+            GeometryReader { proxy in
+                Rectangle()
+                    .fill(color)
+                    .frame(width: proxy.size.width * CGFloat(min(max(fraction, 0), 1)))
+            }
+            .frame(height: 3)
+            .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var title: some View {
+        Text(name).font(.mtsBody).foregroundStyle(Theme.ink)
+    }
+
+    private var amount: some View {
+        Text(figure).font(.mtsData).foregroundStyle(Theme.ink)
     }
 }

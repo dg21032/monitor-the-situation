@@ -38,7 +38,10 @@ struct ModuleFocusView: View {
             Button { shell.detail = nil } label: { Image(systemName: "xmark") }
                 .buttonStyle(SquareButtonStyle())
                 .accessibilityLabel("Close module")
-            Text(module.title).font(.mtsTitle).foregroundStyle(Theme.ink).lineLimit(1)
+                .accessibilityIdentifier("module.close")
+                .keyboardShortcut(.cancelAction)
+            Text(module.title).font(.mtsTitle).foregroundStyle(Theme.ink).lineLimit(2)
+                .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             stepButton("chevron.left", label: "Previous module", target: index - 1, in: ordered, board: board)
             stepButton("chevron.right", label: "Next module", target: index + 1, in: ordered, board: board)

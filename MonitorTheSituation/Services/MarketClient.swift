@@ -72,6 +72,8 @@ struct MarketClient: QuoteProviding {
             return PricePoint(date: Date(timeIntervalSince1970: pair.0), value: close)
         }
 
+        let bars = Self.bars(times: times, series: result.indicators?.quote?.first)
+
         let meta = result.meta
         guard let price = meta.regularMarketPrice ?? points.last?.value else { throw ServiceError.noData }
         // Over longer ranges the change is measured from the close before the chart starts.
@@ -81,7 +83,20 @@ struct MarketClient: QuoteProviding {
 
         return Quote(symbol: symbol, name: meta.shortName ?? meta.longName ?? symbol, price: price,
                      previousClose: baseline ?? points.first?.value ?? price,
-                     currency: meta.currency ?? "USD", points: points, asOf: now)
+                     currency: meta.currency ?? "USD", points: points, bars: bars.isEmpty ? nil : bars, asOf: now)
+    }
+
+    /// A row with any value missing is left out.
+    private static func bars(times: [Double], series: YahooResponse.Series?) -> [PriceBar] {
+        guard let series, let opens = series.open, let highs = series.high, let lows = series.low,
+              let closes = series.close, let volumes = series.volume else { return [] }
+        let count = min(times.count, opens.count, highs.count, lows.count, closes.count, volumes.count)
+        return (0..<count).compactMap { (index: Int) -> PriceBar? in
+            guard let open = opens[index], let high = highs[index], let low = lows[index],
+                  let close = closes[index], let volume = volumes[index] else { return nil }
+            return PriceBar(date: Date(timeIntervalSince1970: times[index]), open: open, high: high,
+                            low: low, close: close, volume: volume)
+        }
     }
 
     static func decodeFinnhub(_ data: Data) throws -> FinnhubPrice {
@@ -122,6 +137,12 @@ private struct YahooResponse: Decodable {
         var longName: String?
     }
     struct Indicators: Decodable { var quote: [Series]? }
-    struct Series: Decodable { var close: [Double?]? }
+    struct Series: Decodable {
+        var open: [Double?]?
+        var high: [Double?]?
+        var low: [Double?]?
+        var close: [Double?]?
+        var volume: [Double?]?
+    }
     var chart: Chart
 }

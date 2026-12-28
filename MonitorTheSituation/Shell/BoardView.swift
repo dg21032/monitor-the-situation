@@ -41,6 +41,7 @@ struct BoardView: View {
         }
         .buttonStyle(SquareButtonStyle(isOn: isOn))
         .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier("mode.\(title.lowercased())")
     }
 }
 
@@ -57,6 +58,7 @@ struct BoardPane: View {
     @Environment(VisitStore.self) private var visits
     @State private var width: CGFloat = 0
     @State private var isScrolling = false
+    @State private var position = ScrollPosition(edge: .top)
 
     init(board: Board, columns: Int? = nil, onOpenReport: @escaping () -> Void) {
         self.board = board
@@ -80,9 +82,16 @@ struct BoardPane: View {
             }
             .padding(Theme.gutter)
         }
+        .scrollPosition($position)
         .refreshable { await feed.refresh(board) }
-        .onScrollPhaseChange { _, phase in
+        .onScrollPhaseChange { _, phase, context in
             isScrolling = phase != .idle
+            if phase == .idle {
+                shell.scrollOffsets[board.id] = context.geometry.contentOffset.y + context.geometry.contentInsets.top
+            }
+        }
+        .onAppear {
+            if let offset = shell.scrollOffsets[board.id], offset > 0 { position.scrollTo(y: offset) }
         }
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width
