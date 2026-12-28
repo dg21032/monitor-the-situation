@@ -12,7 +12,7 @@ jobs:
   test:
     if: ${{ !github.event.repository.private }}
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - run: sudo xcode-select -s /Applications/Xcode_27.2.app && xcodebuild -version

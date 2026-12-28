@@ -44,6 +44,7 @@ struct WatchlistTile: View {
 struct WatchlistDetail: View {
     private let module: Module
     @Environment(FeedStore.self) private var feed
+    @Environment(ShellState.self) private var shell
 
     init(module: Module) {
         self.module = module
@@ -56,12 +57,23 @@ struct WatchlistDetail: View {
         } else {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(rows) { row in
-                    WatchlistRowView(symbol: row.id, quote: row.quote, isNarrow: false)
-                        .frame(minHeight: 52)
+                    openButton(row)
                     Hairline()
                 }
             }
         }
+    }
+
+    private func openButton(_ row: WatchRow) -> some View {
+        Button {
+            shell.sheet = .company(symbol: row.id)
+        } label: {
+            WatchlistRowView(symbol: row.id, quote: row.quote, isNarrow: false)
+                .frame(minHeight: 52)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the company page")
     }
 }
 

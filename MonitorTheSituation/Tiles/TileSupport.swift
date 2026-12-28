@@ -37,6 +37,7 @@ struct TileHeadlineRow: View {
     private let item: SignalItem
     private let showsSummary: Bool
     @Environment(\.openURL) private var openURL
+    @State private var article: SignalItem?
 
     init(item: SignalItem, showsSummary: Bool = false) {
         self.item = item
@@ -46,13 +47,14 @@ struct TileHeadlineRow: View {
     var body: some View {
         if let url = item.url {
             Button {
-                openURL(url)
+                if item.kind == .article { article = item } else { openURL(url) }
             } label: {
                 label
             }
             .buttonStyle(.plain)
             .accessibilityLabel(spoken)
-            .accessibilityAddTraits(.isLink)
+            .accessibilityAddTraits(item.kind == .article ? [] : .isLink)
+            .sheet(item: $article) { ArticleView(item: $0) }
         } else {
             label
                 .accessibilityElement(children: .ignore)
@@ -112,11 +114,15 @@ extension FeedStore {
         case .chart:
             guard let symbol = module.config.symbols.first else { return false }
             return chart(symbol: symbol, range: module.config.range) != nil
+        case .compare:
+            return module.config.symbols.contains { chart(symbol: $0, range: module.config.range) != nil }
+        case .world:
+            return WorldMarkets.symbols.contains { quotes[$0] != nil }
         case .feed, .situation, .media, .hazards:
             return !items(for: module, on: board).isEmpty
         case .volume:
             return !(volumes[module.config.query] ?? []).isEmpty
-        case .clocks, .notes:
+        case .calendar, .traffic, .clocks, .notes:
             return true
         }
     }

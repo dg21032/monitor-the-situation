@@ -41,6 +41,7 @@ struct BoardEditorView: View {
         NavigationStack {
             Form {
                 boardSection
+                colorSection
                 termsSection
                 modulesSection
             }
@@ -80,6 +81,17 @@ struct BoardEditorView: View {
                 }
             }
             Stepper("Refresh every \(draft.refreshMinutes) min", value: $draft.refreshMinutes, in: 1...60)
+        }
+        .textCase(nil)
+    }
+
+    private var colorSection: some View {
+        Section {
+            BoardColorPicker(tint: $draft.tint)
+        } header: {
+            Text("Color")
+        } footer: {
+            Text("Colors this board's selected tab.")
         }
         .textCase(nil)
     }
@@ -166,5 +178,57 @@ struct BoardEditorView: View {
         }
         boards.update(board)
         dismiss()
+    }
+}
+
+private struct BoardColorPicker: View {
+    @Binding var tint: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        LazyVGrid(columns: columns, spacing: Theme.gap) {
+            SwatchOption(name: "App accent", isSelected: tint == nil, action: { tint = nil }) {
+                swatch(Theme.accent)
+            }
+            ForEach(ThemeAccent.presets) { preset in
+                presetOption(preset)
+            }
+        }
+        ColorPicker("Custom color", selection: custom, supportsOpacity: false)
+            .frame(minHeight: 44)
+            .accessibilityValue(isCustom ? "Selected" : "Not selected")
+    }
+
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: Theme.gap), count: typeSize.isAccessibilitySize ? 2 : 4)
+    }
+
+    private var isCustom: Bool {
+        guard let tint else { return false }
+        return !ThemeAccent.presets.contains { $0.hex == ColorMath.parse(tint) }
+    }
+
+    private func presetOption(_ preset: ThemeAccent) -> some View {
+        let hex = preset.hex ?? 0
+        let isSelected = tint.flatMap(ColorMath.parse) == hex
+        return SwatchOption(name: preset.label, isSelected: isSelected, action: { tint = ColorMath.string(hex) }) {
+            swatch(Color(hex: hex))
+        }
+    }
+
+    private func swatch(_ color: Color) -> some View {
+        Rectangle().fill(color).frame(height: 24)
+    }
+
+    private var custom: Binding<Color> {
+        Binding<Color>(
+            get: { Color(hex: tint.flatMap(ColorMath.parse) ?? ThemeSettings.shared.choices.accentHex) },
+            set: { color in
+                let hex = color.rgbHex
+                // The picker can report the color it was given. That is not a choice.
+                if hex != (tint.flatMap(ColorMath.parse) ?? ThemeSettings.shared.choices.accentHex) {
+                    tint = ColorMath.string(hex)
+                }
+            })
     }
 }

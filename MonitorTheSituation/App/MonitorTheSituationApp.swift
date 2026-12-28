@@ -1,4 +1,6 @@
+import BackgroundTasks
 import SwiftUI
+import UserNotifications
 
 @main
 struct MonitorTheSituationApp: App {
@@ -6,17 +8,39 @@ struct MonitorTheSituationApp: App {
     @State private var boards: BoardStore
     @State private var feed: FeedStore
     @State private var visits: VisitStore
+    @State private var desk: DeskStore
+    @State private var alerts: AlertStore
+    @State private var traffic: TrafficStore
+    @State private var articles: ArticleStore
     @AppStorage("appearance") private var appearance = "dark"
+    @Environment(\.scenePhase) private var scenePhase
+    /// Held here because the notification center keeps only a weak reference.
+    private let notifications = NotificationRouter()
 
     init() {
         let library = LibraryStore()
+        let boards = BoardStore()
         let feed = FeedStore(feeds: FeedClient(), market: MarketClient(), hazards: HazardClient(),
                              coverage: VolumeClient(), analyzer: RulesAnalyzer(), writer: ModelWriter(),
                              library: library)
+        let alerts = AlertStore()
+        // Wired here, not in a view: a background launch may never show one.
+        feed.onRefresh = { [weak feed] (board: Board) in
+            guard let feed else { return }
+            alerts.refreshed(board: board, feed: feed)
+        }
+        alerts.boardHolding = { (symbol: String) -> UUID? in
+            boards.boards.first { $0.symbols.contains(symbol) }?.id
+        }
         _library = State(initialValue: library)
-        _boards = State(initialValue: BoardStore())
+        _boards = State(initialValue: boards)
         _feed = State(initialValue: feed)
         _visits = State(initialValue: VisitStore())
+        _desk = State(initialValue: DeskStore(company: CompanyClient(), searcher: SymbolSearchClient(), calendar: CalendarClient()))
+        _alerts = State(initialValue: alerts)
+        _articles = State(initialValue: ArticleStore(client: ArticleClient(), summarizer: ArticleSummarizer()))
+        _traffic = State(initialValue: TrafficStore(aircraft: AircraftClient(), vessels: VesselClient(), transits: TransitClient()))
+        UNUserNotificationCenter.current().delegate = notifications
     }
 
     var body: some Scene {
@@ -26,8 +50,18 @@ struct MonitorTheSituationApp: App {
                 .environment(boards)
                 .environment(feed)
                 .environment(visits)
+                .environment(desk)
+                .environment(alerts)
+                .environment(traffic)
+                .environment(articles)
                 .preferredColorScheme(colorScheme)
                 .tint(Theme.ink)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { BackgroundRefresh.schedule() }
+        }
+        .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) { [boards, feed, alerts] in
+            await BackgroundRefresh.run(boards: boards, feed: feed, alerts: alerts)
         }
     }
 
@@ -37,5 +71,69 @@ struct MonitorTheSituationApp: App {
         case "system": return nil
         default: return .dark
         }
+    }
+}
+
+/// The periodic check while the app is closed. It never marks a board as visited or seen.
+enum BackgroundRefresh {
+    static let identifier = "com.dg21032.monitorthesituation.refresh"
+    private static let boardLimit = 3
+
+    static func schedule() {
+        let request = BGAppRefreshTaskRequest(identifier: identifier)
+        request.earliestBeginDate = Date.now.addingTimeInterval(30 * 60)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+
+    /// Returns after 20 seconds at the latest, even if some load ignores cancellation.
+    @MainActor
+    static func run(boards: BoardStore, feed: FeedStore, alerts: AlertStore) async {
+        schedule()
+        let (stream, continuation) = AsyncStream.makeStream(of: Void.self)
+        let work = Task { @MainActor in
+            await check(boards: boards, feed: feed, alerts: alerts)
+            continuation.finish()
+        }
+        let limit = Task {
+            try? await Task.sleep(for: .seconds(20))
+            continuation.finish()
+        }
+        // Also ends when the system cancels this task.
+        for await _ in stream {}
+        work.cancel()
+        limit.cancel()
+    }
+
+    @MainActor
+    private static func check(boards: BoardStore, feed: FeedStore, alerts: AlertStore) async {
+        feed.loadFromDisk(boards.boards)
+        // Prices are quick, so they go first.
+        await alerts.evaluate(board: nil, feed: feed)
+        if Task.isCancelled { return }
+        let wanted = alerts.boardsToCheck(boards.boards, selected: boards.selectedID)
+        let due = wanted.filter { feed.isStale($0) }.prefix(boardLimit)
+        await withTaskGroup(of: Void.self) { group in
+            for board in due {
+                group.addTask { await feed.refresh(board) }
+            }
+        }
+        await alerts.drain()
+    }
+}
+
+/// Opens the board of a tapped alert, and shows alerts that arrive while the app is open.
+final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list, .sound])
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let text = response.notification.request.content.userInfo[SystemNotifications.boardKey] as? String
+        if let id = text.flatMap({ UUID(uuidString: $0) }) {
+            Task { @MainActor in AppRouter.shared.open(id) }
+        }
+        completionHandler()
     }
 }

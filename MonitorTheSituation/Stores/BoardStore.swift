@@ -17,11 +17,25 @@ final class BoardStore {
 
     init(store: DiskStore = .shared) {
         self.store = store
-        let loaded: [Board] = store.load("boards") ?? BoardTemplates.starters()
+        let loaded = Self.addingTraffic(to: store.load("boards") ?? BoardTemplates.starters())
         boards = loaded
         let saved = UserDefaults.standard.string(forKey: Self.selectionKey).flatMap(UUID.init(uuidString:))
         selectedID = loaded.contains { $0.id == saved } ? saved : loaded.first?.id
         store.save(loaded, as: "boards")
+    }
+
+    /// Boards made before the traffic module get one, once, if they follow a strait or canal.
+    private static func addingTraffic(to boards: [Board]) -> [Board] {
+        let key = "addedTrafficModules"
+        guard !UserDefaults.standard.bool(forKey: key) else { return boards }
+        UserDefaults.standard.set(true, forKey: key)
+        return boards.map { board in
+            guard board.kind == .evolving, !board.modules.contains(where: { $0.kind == .traffic }),
+                  let region = TrafficRegion.matching(board.name + " " + board.trackedTerms.joined(separator: " ")) else { return board }
+            var updated = board
+            updated.modules.insert(BoardTemplates.traffic(region), at: min(1, updated.modules.count))
+            return updated
+        }
     }
 
     var selected: Board? { board(selectedID) }

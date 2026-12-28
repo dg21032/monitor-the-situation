@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One board on a compact display: Tiles or Stream.
+/// One board on a compact display: Tiles or Brief.
 struct BoardView: View {
     let board: Board
     let isOnScreen: Bool
@@ -11,16 +11,16 @@ struct BoardView: View {
         self.isOnScreen = isOnScreen
     }
 
-    private var showsStream: Bool { shell.streamBoards.contains(board.id) }
+    private var showsBrief: Bool { shell.briefBoards.contains(board.id) }
 
     var body: some View {
         VStack(spacing: 0) {
             modeSwitch
-            if showsStream {
-                StreamPane(board: board, isOnScreen: isOnScreen)
+            if showsBrief {
+                BriefPane(board: board, isOnScreen: isOnScreen)
             } else {
                 BoardPane(board: board, columns: 2) {
-                    shell.streamBoards.insert(board.id)
+                    shell.briefBoards.insert(board.id)
                 }
             }
         }
@@ -28,8 +28,8 @@ struct BoardView: View {
 
     private var modeSwitch: some View {
         HStack(spacing: 0) {
-            modeButton("Tiles", isOn: !showsStream) { shell.streamBoards.remove(board.id) }
-            modeButton("Stream", isOn: showsStream) { shell.streamBoards.insert(board.id) }
+            modeButton("Tiles", isOn: !showsBrief) { shell.briefBoards.remove(board.id) }
+            modeButton("Brief", isOn: showsBrief) { shell.briefBoards.insert(board.id) }
         }
         .padding(.horizontal, Theme.gutter)
         .padding(.vertical, Theme.gap)
@@ -41,6 +41,7 @@ struct BoardView: View {
         }
         .buttonStyle(SquareButtonStyle(isOn: isOn))
         .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier("mode.\(title.lowercased())")
     }
 }
 
@@ -57,6 +58,7 @@ struct BoardPane: View {
     @Environment(VisitStore.self) private var visits
     @State private var width: CGFloat = 0
     @State private var isScrolling = false
+    @State private var position = ScrollPosition(edge: .top)
 
     init(board: Board, columns: Int? = nil, onOpenReport: @escaping () -> Void) {
         self.board = board
@@ -80,9 +82,16 @@ struct BoardPane: View {
             }
             .padding(Theme.gutter)
         }
+        .scrollPosition($position)
         .refreshable { await feed.refresh(board) }
-        .onScrollPhaseChange { _, phase in
+        .onScrollPhaseChange { _, phase, context in
             isScrolling = phase != .idle
+            if phase == .idle {
+                shell.scrollOffsets[board.id] = context.geometry.contentOffset.y + context.geometry.contentInsets.top
+            }
+        }
+        .onAppear {
+            if let offset = shell.scrollOffsets[board.id], offset > 0 { position.scrollTo(y: offset) }
         }
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width
@@ -98,8 +107,8 @@ struct BoardPane: View {
     }
 }
 
-/// The Stream, marking the board seen only while it is actually on screen.
-struct StreamPane: View {
+/// The Brief, marking the board seen only while it is actually on screen.
+struct BriefPane: View {
     let board: Board
     let isOnScreen: Bool
     @Environment(FeedStore.self) private var feed
@@ -111,7 +120,7 @@ struct StreamPane: View {
     }
 
     var body: some View {
-        StreamView(board: board)
+        BriefView(board: board)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onChange(of: seenKey, initial: true) { _, key in
                 if key.isVisible { feed.markSeen(board.id) }

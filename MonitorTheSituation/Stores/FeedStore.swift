@@ -38,6 +38,8 @@ final class FeedStore {
     /// Saved data is shown at once but always refreshed.
     private var attemptedAt: [UUID: Date] = [:]
     private var forgotten: Set<UUID> = []
+    /// Called after each successful refresh, once its report is filed.
+    @ObservationIgnored var onRefresh: (@MainActor (Board) -> Void)?
     private var volumeLoadedAt: [String: Date] = [:]
 
     private let feeds: any FeedProviding
@@ -181,6 +183,12 @@ final class FeedStore {
                     try await loadChart(symbol: symbol, range: module.config.range)
                     outcome = true
                 }
+            case .compare:
+                let symbols = Array(module.config.symbols.prefix(5))
+                for symbol in symbols { try await loadChart(symbol: symbol, range: module.config.range) }
+                outcome = symbols.isEmpty ? nil : true
+            case .world:
+                outcome = try await loadQuotes(WorldMarkets.symbols)
             case .feed:
                 collect(try await loadSources(module.config.sourceIDs), module, board)
                 outcome = hasSources(module) ? true : nil
@@ -200,7 +208,7 @@ final class FeedStore {
                 outcome = true
             case .volume:
                 outcome = try await loadVolume(module.config.query)
-            case .clocks, .notes:
+            case .calendar, .traffic, .clocks, .notes:
                 break
             }
             moduleErrors[module.id] = nil
@@ -351,6 +359,7 @@ final class FeedStore {
         guard !fresh.isEmpty || (isFirst && !nothingLoaded) else {
             states[board.id] = state
             persist(board.id)
+            if isUpdated { onRefresh?(board) }
             return
         }
 
@@ -380,6 +389,8 @@ final class FeedStore {
         let updated = StoryLedger.update(threads[board.id] ?? [], with: draft, items: items)
         threads[board.id] = updated
         disk.save(updated, as: "threads-\(board.id.uuidString)")
+        // Before the rewrite below, which can take a while and changes only wording.
+        if isUpdated { onRefresh?(board) }
 
         // Show the rules-based report at once, then replace it if the model has something better.
         let rewritten = await writer.rewrite(draft, items: items, previous: previous)

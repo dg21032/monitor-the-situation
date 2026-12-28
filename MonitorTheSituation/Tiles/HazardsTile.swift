@@ -88,6 +88,7 @@ struct HazardsDetail: View {
             VStack(alignment: .leading, spacing: 0) {
                 HazardMap(items: located(items), isInteractive: true)
                     .frame(height: 320)
+                    .clipShape(Rectangle())
                 Hairline()
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(items) { item in

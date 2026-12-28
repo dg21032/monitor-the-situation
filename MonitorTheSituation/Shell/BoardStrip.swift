@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Board codes, overview and add, at the bottom of a compact display.
+/// Board codes and add, at the bottom of a compact display.
 struct BoardStrip: View {
     @Environment(BoardStore.self) private var boards
     @Environment(ShellState.self) private var shell
@@ -10,12 +10,10 @@ struct BoardStrip: View {
             Hairline()
             HStack(spacing: Theme.gap) {
                 tabs
-                Button { shell.sheet = .overview } label: { Image(systemName: "square.grid.2x2") }
-                    .buttonStyle(SquareButtonStyle())
-                    .accessibilityLabel("Overview")
                 Button { shell.sheet = .newBoard } label: { Image(systemName: "plus") }
                     .buttonStyle(SquareButtonStyle())
                     .accessibilityLabel("Add board")
+                    .accessibilityIdentifier("board.add")
             }
             .padding(.horizontal, Theme.gutter)
             .padding(.vertical, Theme.gap)
@@ -34,7 +32,7 @@ struct BoardStrip: View {
             }
             .scrollIndicators(.hidden)
             .onChange(of: boards.selectedID, initial: true) { _, id in
-                if let id { proxy.scrollTo(id) }
+                if let id { proxy.scrollTo(id, anchor: .center) }
             }
         }
     }
@@ -58,13 +56,17 @@ struct BoardTab: View {
         Button {
             boards.select(board.id)
         } label: {
-            Text(board.code).frame(maxWidth: fills ? .infinity : nil)
+            Text(board.code)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: fills ? .infinity : nil)
         }
-        .buttonStyle(SquareButtonStyle(isOn: isOn))
+        .buttonStyle(BoardTabStyle(isOn: isOn, fill: Theme.tint(for: board), label: Theme.onTint(for: board),
+                                   edge: Theme.tintHex(board) == nil ? Theme.accentEdge : Theme.tintMark(for: board)))
         .overlay(alignment: .topTrailing) {
             if unread {
                 Rectangle()
-                    .fill(isOn ? Theme.onAccent : Theme.accentMark)
+                    .fill(isOn ? Theme.onTint(for: board) : Theme.tintMark(for: board))
                     .frame(width: 6, height: 6)
                     .padding(4)
                     .allowsHitTesting(false)
@@ -73,5 +75,39 @@ struct BoardTab: View {
         .accessibilityLabel(board.name)
         .accessibilityValue(unread ? "Unread analysis" : "")
         .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier("board.tab.\(board.code)")
+    }
+}
+
+/// `SquareButtonStyle` with the selected state in the board's own color.
+private struct BoardTabStyle: ButtonStyle {
+    let isOn: Bool
+    let fill: Color
+    let label: Color
+    /// Keeps a pale or dark fill visible against the strip.
+    let edge: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        BoardTabFace(configuration: configuration, isOn: isOn, fill: fill, label: label, edge: edge)
+    }
+}
+
+/// A view of its own so that theme changes redraw the tab.
+private struct BoardTabFace: View {
+    let configuration: ButtonStyleConfiguration
+    let isOn: Bool
+    let fill: Color
+    let label: Color
+    let edge: Color
+
+    var body: some View {
+        configuration.label
+            .font(.mtsHeadline)
+            .foregroundStyle(isOn ? label : Theme.ink)
+            .padding(.horizontal, 12)
+            .frame(minWidth: 44, minHeight: 44)
+            .background(isOn ? fill : configuration.isPressed ? Theme.raised : Theme.surface)
+            .overlay(Rectangle().strokeBorder(isOn ? edge : Theme.line, lineWidth: 1))
+            .contentShape(Rectangle())
     }
 }

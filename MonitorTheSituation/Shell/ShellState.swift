@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Observation
 
@@ -8,7 +9,9 @@ struct ModuleRef: Hashable {
 }
 
 enum ShellSheet: Identifiable, Hashable {
-    case overview, newBoard, settings
+    case overview, newBoard, settings, command, alerts, themes, intro
+    case company(symbol: String)
+    case article(SignalItem)
     case editBoard(UUID)
     case story(boardID: UUID, storyID: String)
     case followStory(boardID: UUID, storyID: String)
@@ -18,6 +21,12 @@ enum ShellSheet: Identifiable, Hashable {
         case .overview: "overview"
         case .newBoard: "newBoard"
         case .settings: "settings"
+        case .command: "command"
+        case .alerts: "alerts"
+        case .themes: "themes"
+        case .intro: "intro"
+        case .company(let symbol): "company-\(symbol)"
+        case .article(let item): "article-\(item.id)"
         case .editBoard(let id): "edit-\(id.uuidString)"
         case .story(let boardID, let storyID): "story-\(boardID.uuidString)-\(storyID)"
         case .followStory(let boardID, let storyID): "follow-\(boardID.uuidString)-\(storyID)"
@@ -31,8 +40,10 @@ enum ShellSheet: Identifiable, Hashable {
 final class ShellState {
     var sheet: ShellSheet?
     var detail: ModuleRef?
-    /// Boards showing the Stream instead of tiles on a compact display.
-    var streamBoards: Set<UUID> = []
+    /// Boards showing the Brief instead of tiles on a compact display.
+    var briefBoards: Set<UUID> = []
     /// "Show beside: Nothing" on a wide display.
     var hidesSecondary = false
+    /// Where each board's tiles were left, so folding returns to about the same place.
+    @ObservationIgnored var scrollOffsets: [UUID: CGFloat] = [:]
 }

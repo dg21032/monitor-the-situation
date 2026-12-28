@@ -11,6 +11,7 @@ struct RootView: View {
 
     @State private var shell = ShellState()
     @State private var refresher = RefreshLoop()
+    @AppStorage("hasSeenIntro") private var hasSeenIntro = false
 
     var body: some View {
         content
@@ -23,29 +24,86 @@ struct RootView: View {
             .onOpenURL { url in
                 AppRouter.shared.handle(url)
             }
-            #if DEBUG
-            .task { await applyLaunchArguments() }
-            #endif
+            .task { await start() }
+    }
+
+    private func start() async {
+        #if DEBUG
+        await applyLaunchArguments()
+        if UserDefaults.standard.bool(forKey: "skipIntro") { return }
+        #endif
+        showIntroIfNeeded()
+    }
+
+    private func showIntroIfNeeded() {
+        guard !hasSeenIntro, shell.sheet == nil, shell.detail == nil else { return }
+        hasSeenIntro = true
+        shell.sheet = .intro
     }
 
     #if DEBUG
-    /// For screenshots: `-board MKT -stream YES -detail 0 -sheet overview -away 180 -story YES -follow YES`.
+    /// For screenshots: `-board MKT -brief YES -detail 0 -module chart -company NVDA -sheet overview
+    /// -focus YES -theme fathom
+    /// -away 180 -story YES -follow YES -skipIntro YES`.
     private func applyLaunchArguments() async {
         let defaults = UserDefaults.standard
         if let code = defaults.string(forKey: "board"), let board = boards.boards.first(where: { $0.code == code }) {
             boards.select(board.id)
         }
-        if defaults.bool(forKey: "stream"), let id = boards.selectedID { shell.streamBoards.insert(id) }
-        if defaults.string(forKey: "sheet") == "overview" { shell.sheet = .overview }
-        if let number = Int(defaults.string(forKey: "detail") ?? ""), let board = boards.selected,
-           board.modules.indices.contains(number) {
-            shell.detail = ModuleRef(boardID: board.id, moduleID: board.modules[number].id)
+        if defaults.bool(forKey: "brief") || defaults.bool(forKey: "stream"), let id = boards.selectedID {
+            shell.briefBoards.insert(id)
         }
+        applyDetailArguments(defaults)
+        if defaults.bool(forKey: "focus") { boards.isFocused = true }
+        if let palette = ThemePalette(rawValue: defaults.string(forKey: "theme") ?? "") {
+            ThemeSettings.shared.choices.palette = palette
+        }
+        if let name = defaults.string(forKey: "sheet"), let sheet = Self.sheet(named: name) { shell.sheet = sheet }
+        if let symbol = defaults.string(forKey: "company") { shell.sheet = .company(symbol: symbol) }
         if let minutes = Int(defaults.string(forKey: "away") ?? ""), let id = boards.selectedID {
             visits.backdate(id, minutes: minutes)
         }
+        if defaults.bool(forKey: "article") { await openTopArticle() }
         if defaults.bool(forKey: "story") { await openTopStory(follow: false) }
         if defaults.bool(forKey: "follow") { await openTopStory(follow: true) }
+    }
+
+    private func applyDetailArguments(_ defaults: UserDefaults) {
+        guard let board = boards.selected else { return }
+        if let number = Int(defaults.string(forKey: "detail") ?? ""), board.modules.indices.contains(number) {
+            shell.detail = ModuleRef(boardID: board.id, moduleID: board.modules[number].id)
+        }
+        if let kind = ModuleKind(rawValue: defaults.string(forKey: "module") ?? ""),
+           let module = board.modules.first(where: { $0.kind == kind }) {
+            shell.detail = ModuleRef(boardID: board.id, moduleID: module.id)
+        }
+    }
+
+    private static func sheet(named name: String) -> ShellSheet? {
+        switch name {
+        case "overview": .overview
+        case "command": .command
+        case "alerts": .alerts
+        case "themes": .themes
+        case "settings": .settings
+        case "newBoard": .newBoard
+        default: nil
+        }
+    }
+
+    /// Opens the newest article with a direct link.
+    private func openTopArticle() async {
+        for _ in 0..<60 {
+            if let board = boards.selected, let item = feed.state(board.id).items.first(where: { (item: SignalItem) -> Bool in
+                guard item.kind == .article, let url = item.url else { return false }
+                return !ArticleClient.isRedirect(url)
+            }) {
+                shell.sheet = .article(item)
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(500))
+            if Task.isCancelled { return }
+        }
     }
 
     /// Waits up to 30 seconds for the top development to have a thread.
@@ -64,14 +122,18 @@ struct RootView: View {
 
     private var content: some View {
         layout
+            .background { KeyboardCommands() }
             .background(Theme.background.ignoresSafeArea())
             .environment(shell)
             .environment(\.refreshBoard, RefreshBoardAction { board in
                 refresher.refresh(board, feed: feed, force: true)
             })
             .sheet(item: sheetBinding) { sheet in
-                sheetContent(sheet)
+                ShellSheetContent(sheet: sheet)
+                    .environment(shell)
             }
+            .sensoryFeedback(.selection, trigger: boards.selectedID)
+            .sensoryFeedback(.impact(weight: .light), trigger: boards.isFocused)
             .onChange(of: scenePhase, initial: true) { _, phase in
                 handlePhase(phase)
             }
@@ -105,30 +167,17 @@ struct RootView: View {
         }
     }
 
-    private var sheetBinding: Binding<ShellSheet?> {
-        Binding(get: { shell.sheet }, set: { shell.sheet = $0 })
-    }
+    /// On a compact display an open module covers the root, so its cover presents the sheets.
+    private var coverHostsSheets: Bool { sizeClass != .regular && shell.detail != nil }
 
-    @ViewBuilder private func sheetContent(_ sheet: ShellSheet) -> some View {
-        Group {
-            switch sheet {
-            case .overview:
-                OverviewView()
-            case .newBoard:
-                NewBoardView()
-            case .settings:
-                SettingsView()
-            case .editBoard(let id):
-                if let board = boards.board(id) {
-                    BoardEditorView(board: board)
-                }
-            case .story(let boardID, let storyID):
-                StoryFileView(boardID: boardID, storyID: storyID)
-            case .followStory(let boardID, let storyID):
-                FollowStoryView(boardID: boardID, storyID: storyID)
+    private var sheetBinding: Binding<ShellSheet?> {
+        Binding(
+            get: { coverHostsSheets ? nil : shell.sheet },
+            set: { new in
+                if new == nil && coverHostsSheets { return }
+                shell.sheet = new
             }
-        }
-        .environment(shell)
+        )
     }
 
     private func handlePhase(_ phase: ScenePhase) {
@@ -173,6 +222,43 @@ struct RootView: View {
         shell.sheet = nil
         shell.detail = nil
         boards.select(id)
+    }
+}
+
+/// Every sheet, for whichever view is able to present it.
+struct ShellSheetContent: View {
+    let sheet: ShellSheet
+    @Environment(BoardStore.self) private var boards
+
+    var body: some View {
+        switch sheet {
+        case .overview:
+            OverviewView()
+        case .newBoard:
+            NewBoardView()
+        case .settings:
+            SettingsView()
+        case .command:
+            CommandBarView()
+        case .alerts:
+            AlertsView()
+        case .themes:
+            ThemeSettingsView()
+        case .intro:
+            IntroView()
+        case .company(let symbol):
+            CompanyView(symbol: symbol)
+        case .article(let item):
+            ArticleView(item: item)
+        case .editBoard(let id):
+            if let board = boards.board(id) {
+                BoardEditorView(board: board)
+            }
+        case .story(let boardID, let storyID):
+            StoryFileView(boardID: boardID, storyID: storyID)
+        case .followStory(let boardID, let storyID):
+            FollowStoryView(boardID: boardID, storyID: storyID)
+        }
     }
 }
 

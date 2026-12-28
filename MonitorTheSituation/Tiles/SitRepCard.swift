@@ -190,6 +190,6 @@ struct SitRepSummaryBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Opens the stream")
+        .accessibilityHint("Opens the brief")
     }
 }

@@ -13,7 +13,7 @@ struct TilePanel<Content: View>: View {
             HStack(spacing: 6) {
                 if priority == .primary {
                     Rectangle().fill(Theme.accentMark).frame(width: 6, height: 6)
-                        .accessibilityLabel("Priority 1")
+                        .accessibilityHidden(true)
                 }
                 Text(title).font(.mtsHeadline).foregroundStyle(Theme.ink).lineLimit(1)
                 Spacer(minLength: 4)
@@ -42,13 +42,23 @@ struct Hairline: View {
 struct SquareButtonStyle: ButtonStyle {
     var isOn = false
     func makeBody(configuration: Configuration) -> some View {
+        SquareButtonFace(configuration: configuration, isOn: isOn)
+    }
+}
+
+/// A view of its own so that theme changes redraw the button.
+private struct SquareButtonFace: View {
+    let configuration: ButtonStyleConfiguration
+    let isOn: Bool
+
+    var body: some View {
         configuration.label
             .font(.mtsHeadline)
             .foregroundStyle(isOn ? Theme.onAccent : Theme.ink)
             .padding(.horizontal, 12)
             .frame(minWidth: 44, minHeight: 44)
             .background(isOn ? Theme.accent : configuration.isPressed ? Theme.raised : Theme.surface)
-            .overlay(Rectangle().strokeBorder(isOn ? Theme.accent : Theme.line, lineWidth: 1))
+            .overlay(Rectangle().strokeBorder(isOn ? Theme.accentEdge : Theme.line, lineWidth: 1))
             .contentShape(Rectangle())
     }
 }
@@ -61,7 +71,7 @@ struct StatusTag: View {
             .foregroundStyle(status == .new ? Theme.onAccent : Theme.status(status))
             .padding(.horizontal, 5).padding(.vertical, 2)
             .background(status == .new ? Theme.accent : Color.clear)
-            .overlay(Rectangle().strokeBorder(status == .new ? Theme.accent : Theme.status(status).opacity(0.5), lineWidth: 1))
+            .overlay(Rectangle().strokeBorder(status == .new ? Theme.accentEdge : Theme.status(status).opacity(0.5), lineWidth: 1))
     }
 }
 

@@ -7,25 +7,39 @@ struct CompactShell: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
-        VStack(spacing: 0) {
-            if let board = boards.selected {
-                CompactTopBar(board: board)
-                Hairline()
-            }
+        NavigationStack {
             BoardPager()
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    bottomBar
+                }
+                .background(Theme.background.ignoresSafeArea())
+                .modifier(BoardChrome(isWide: false))
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if boards.isFocused {
-                ExitFocusBar()
-            } else {
-                BoardStrip()
-            }
-        }
-        .background(Theme.background.ignoresSafeArea())
         .fullScreenCover(item: detailBinding) { ref in
-            ModuleFocusView(ref: ref)
-                .environment(shell)
+            cover(ref)
         }
+    }
+
+    @ViewBuilder private var bottomBar: some View {
+        if boards.isFocused {
+            ExitFocusBar()
+        } else {
+            BoardStrip()
+        }
+    }
+
+    /// The cover hosts sheets opened from a module, since the root cannot present over it.
+    private func cover(_ ref: ModuleRef) -> some View {
+        ModuleFocusView(ref: ref)
+            .environment(shell)
+            .sheet(item: sheetBinding) { sheet in
+                ShellSheetContent(sheet: sheet)
+                    .environment(shell)
+            }
+    }
+
+    private var sheetBinding: Binding<ShellSheet?> {
+        Binding(get: { shell.sheet }, set: { shell.sheet = $0 })
     }
 
     private var detailBinding: Binding<ModuleRef?> {
@@ -39,28 +53,6 @@ extension ModuleRef: Identifiable {
     var id: String { "module" }
 }
 
-private struct CompactTopBar: View {
-    let board: Board
-    @Environment(BoardStore.self) private var boards
-
-    var body: some View {
-        HStack(spacing: Theme.gap) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(board.name).font(.mtsTitle).foregroundStyle(Theme.ink).lineLimit(1)
-                RefreshAgeLabel(boardID: board.id)
-            }
-            Spacer(minLength: Theme.gap)
-            if !boards.isFocused {
-                Button("Focus") { boards.isFocused = true }
-                    .buttonStyle(SquareButtonStyle())
-            }
-            BoardMenu(board: board, includesSettings: true)
-        }
-        .padding(.horizontal, Theme.gutter)
-        .padding(.vertical, Theme.gap)
-    }
-}
-
 struct RefreshAgeLabel: View {
     let boardID: UUID
     @Environment(FeedStore.self) private var feed
@@ -71,58 +63,19 @@ struct RefreshAgeLabel: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 15)) { context in
-            Text(text(now: context.date))
+            Text(Self.text(isRefreshing: feed.refreshing.contains(boardID),
+                           refreshedAt: feed.state(boardID).refreshedAt, now: context.date))
                 .font(.mtsData)
                 .foregroundStyle(Theme.muted)
                 .lineLimit(1)
         }
     }
 
-    private func text(now: Date) -> String {
-        if feed.refreshing.contains(boardID) { return "Updating" }
-        guard let date = feed.state(boardID).refreshedAt else { return "Not updated yet" }
-        let age = Fmt.age(date, now: now)
+    static func text(isRefreshing: Bool, refreshedAt: Date?, now: Date) -> String {
+        if isRefreshing { return "Updating" }
+        guard let refreshedAt else { return "Not updated yet" }
+        let age = Fmt.age(refreshedAt, now: now)
         return age == "now" ? "Updated now" : "Updated \(age) ago"
-    }
-}
-
-struct BoardMenu: View {
-    let board: Board
-    let includesSettings: Bool
-    @Environment(ShellState.self) private var shell
-    @Environment(\.refreshBoard) private var refreshBoard
-
-    init(board: Board, includesSettings: Bool = false) {
-        self.board = board
-        self.includesSettings = includesSettings
-    }
-
-    var body: some View {
-        Menu {
-            Button("Refresh", systemImage: "arrow.clockwise") { refreshBoard(board) }
-            Button("Edit board", systemImage: "pencil") { shell.sheet = .editBoard(board.id) }
-            if includesSettings {
-                Button("Settings", systemImage: "gearshape") { shell.sheet = .settings }
-            }
-        } label: {
-            SquareIcon(systemName: "ellipsis")
-        }
-        .accessibilityLabel("Board menu")
-    }
-}
-
-/// An icon in the same frame as `SquareButtonStyle`, for menu labels.
-struct SquareIcon: View {
-    let systemName: String
-
-    var body: some View {
-        Image(systemName: systemName)
-            .font(.mtsHeadline)
-            .foregroundStyle(Theme.ink)
-            .frame(width: 44, height: 44)
-            .background(Theme.surface)
-            .overlay(Rectangle().strokeBorder(Theme.line, lineWidth: 1))
-            .contentShape(Rectangle())
     }
 }
 
@@ -138,6 +91,7 @@ struct ExitFocusBar: View {
                 Text("Exit focus").frame(maxWidth: .infinity)
             }
             .buttonStyle(SquareButtonStyle())
+            .accessibilityIdentifier("focus.exit")
             .padding(.horizontal, Theme.gutter)
             .padding(.vertical, Theme.gap)
         }

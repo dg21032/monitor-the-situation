@@ -22,6 +22,8 @@ enum BoardTemplates {
     static func markets() -> Board {
         Board(name: "Markets", code: "MKT", symbol: "chart.line.uptrend.xyaxis", kind: .standing, modules: [
             Module(title: "S&P 500", kind: .chart, priority: .primary, span: .wide, config: ModuleConfig(symbols: ["^GSPC"])),
+            Module(title: "World markets", kind: .world, priority: .secondary, span: .tall),
+            Module(title: "Calendar", kind: .calendar, priority: .secondary, span: .wide),
             Module(title: "Watchlist", kind: .watchlist, priority: .primary, span: .tall,
                    config: ModuleConfig(symbols: ["^GSPC", "^IXIC", "^VIX", "^TNX", "CL=F", "GC=F", "NVDA", "MSFT", "BTC-USD"])),
             Module(title: "Market news", kind: .feed, priority: .secondary, span: .tall,
@@ -43,13 +45,19 @@ enum BoardTemplates {
     /// A board that follows one developing situation.
     static func evolving(name: String, query: String) -> Board {
         let code = String(name.uppercased().filter(\.isLetter).prefix(3))
-        return Board(name: name, code: code.isEmpty ? "SIT" : code, symbol: "scope", kind: .evolving, modules: [
+        var board = Board(name: name, code: code.isEmpty ? "SIT" : code, symbol: "scope", kind: .evolving, modules: [
             Module(title: "Situation", kind: .situation, priority: .primary, span: .tall, config: ModuleConfig(query: query)),
             Module(title: "Coverage volume", kind: .volume, priority: .secondary, span: .wide, config: ModuleConfig(query: query)),
             Module(title: "Media", kind: .media, priority: .secondary, span: .wide,
                    config: ModuleConfig(sourceIDs: ["yt-aljazeera", "yt-bbc", "yt-dw"], query: query)),
             Module(title: "Notes", kind: .notes, priority: .background, span: .wide),
         ], trackedTerms: [query], refreshMinutes: 3)
+        if let region = TrafficRegion.matching(name + " " + query) { board.modules.insert(traffic(region), at: 1) }
+        return board
+    }
+
+    static func traffic(_ region: TrafficRegion) -> Module {
+        Module(title: "Ships and planes", kind: .traffic, priority: .primary, span: .tall, config: ModuleConfig(query: region.id))
     }
 
     /// A board split from one story on another board.

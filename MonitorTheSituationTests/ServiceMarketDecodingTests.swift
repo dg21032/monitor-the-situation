@@ -44,6 +44,6 @@ final class ServiceMarketDecodingTests: XCTestCase {
         let index = try XCTUnwrap(MarketClient.yahooURL(symbol: "^GSPC", range: .day))
         XCTAssertTrue(index.absoluteString.contains("/chart/%5EGSPC?range=1d&interval=5m"))
         let future = try XCTUnwrap(MarketClient.yahooURL(symbol: "CL=F", range: .year))
-        XCTAssertTrue(future.absoluteString.contains("/chart/CL%3DF?range=1y&interval=1wk"))
+        XCTAssertTrue(future.absoluteString.contains("/chart/CL%3DF?range=1y&interval=1d"))
     }
 }

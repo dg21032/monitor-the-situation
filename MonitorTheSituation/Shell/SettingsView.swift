@@ -2,29 +2,27 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(ShellState.self) private var shell
     @AppStorage("appearance") private var appearance = "dark"
     @AppStorage("useModelAnalysis") private var useModelAnalysis = true
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Appearance") {
-                    Picker("Appearance", selection: $appearance) {
-                        Text("System").tag("system")
-                        Text("Dark").tag("dark")
-                        Text("Light").tag("light")
-                    }
-                    .pickerStyle(.segmented)
+                Section {
+                    entry("Theme and colors", symbol: "paintpalette", sheet: .themes)
+                    entry("Alerts", symbol: "bell", sheet: .alerts)
                 }
-                .textCase(nil)
                 Section("Analysis") {
                     Toggle("Write analysis with the on-device model", isOn: $useModelAnalysis)
                         .tint(Theme.accentMark)
                 }
                 .textCase(nil)
+                ContactSection()
                 PriceKeySection()
                 CustomSourcesSection()
                 outletSection
+                AboutSection()
             }
             .scrollContentBackground(.hidden)
             .background(Theme.background)
@@ -47,6 +45,20 @@ struct SettingsView: View {
         }
     }
 
+    private func entry(_ title: String, symbol: String, sheet: ShellSheet) -> some View {
+        Button {
+            shell.sheet = sheet
+        } label: {
+            HStack {
+                Label(title, systemImage: symbol).foregroundStyle(Theme.ink)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").foregroundStyle(Theme.muted).accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+    }
+
     private var outletSection: some View {
         Section("Built-in outlets") {
             ForEach(SourceCatalog.builtIn) { source in
@@ -54,6 +66,38 @@ struct SettingsView: View {
             }
         }
         .textCase(nil)
+    }
+}
+
+private struct ContactSection: View {
+    @Environment(DeskStore.self) private var desk
+    @AppStorage(ContactIdentity.key) private var email = ""
+
+    var body: some View {
+        Section {
+            TextField("Contact email", text: $email)
+                .keyboardType(.emailAddress)
+                .textContentType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .onSubmit { reload() }
+        } header: {
+            Text("Company filings and jobs data")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                if !email.isEmpty && !ContactIdentity.isValid(ContactIdentity.clean(email)) {
+                    Text("That does not look like an email address yet.")
+                }
+                Text("The SEC and the Bureau of Labor Statistics only answer apps that give a contact email. Yours stays on this phone and is sent only to those two.")
+            }
+        }
+        .textCase(nil)
+        .onDisappear { reload() }
+    }
+
+    private func reload() {
+        guard ContactIdentity.isSet else { return }
+        desk.retryAfterContactChange()
     }
 }
 
@@ -155,5 +199,71 @@ private struct CustomSourcesSection: View {
         name = ""
         address = ""
         problem = nil
+    }
+}
+
+private struct DataSource: Identifiable {
+    let name: String
+    let use: String
+    let url: URL
+    var id: String { name }
+
+    init(_ name: String, _ use: String, _ address: String) {
+        self.name = name
+        self.use = use
+        url = URL(string: address)!
+    }
+}
+
+private struct AboutSection: View {
+    private static let sources: [DataSource] = [
+        DataSource("Yahoo Finance", "Prices and symbol search", "https://finance.yahoo.com"),
+        DataSource("Finnhub", "US stock prices, with your key", "https://finnhub.io"),
+        DataSource("SEC EDGAR", "Company filings", "https://www.sec.gov/edgar"),
+        DataSource("Google News", "Story search", "https://news.google.com"),
+        DataSource("USGS", "Earthquakes", "https://earthquake.usgs.gov"),
+        DataSource("NASA EONET", "Natural events", "https://eonet.gsfc.nasa.gov"),
+        DataSource("adsb.lol", "Aircraft positions, open data under the ODbL 1.0 license", "https://adsb.lol"),
+        DataSource("Open Waters AIS", "Ship positions, with AISHub and volunteer receivers", "https://openwaters.io/ais/"),
+        DataSource("IMF PortWatch", "Daily ships through Hormuz, with UN Global Platform", "https://portwatch.imf.org"),
+        DataSource("Straits", "Republishes the PortWatch counts", "https://straits.live"),
+        DataSource("GDELT", "Coverage volume", "https://www.gdeltproject.org"),
+        DataSource("Bureau of Labor Statistics", "Economic calendar", "https://www.bls.gov"),
+        DataSource("Bureau of Economic Analysis", "Economic calendar", "https://www.bea.gov"),
+        DataSource("Federal Reserve", "Meeting dates", "https://www.federalreserve.gov"),
+    ]
+    private static let projectPage = URL(string: "https://github.com/dg21032/monitor-the-situation")!
+
+    var body: some View {
+        Section("About") {
+            LabeledContent("Version", value: version)
+            Text("There is no account, and the app talks directly to the sources listed here and the picture and video hosts they link to. Your holdings stay on this phone, though price sources receive the symbols you follow.")
+            Text("Prices may be delayed. Not investment advice.")
+            Link("Project page", destination: Self.projectPage)
+        }
+        .textCase(nil)
+        Section("Data sources") {
+            ForEach(Self.sources) { source in
+                sourceLink(source)
+            }
+        }
+        .textCase(nil)
+    }
+
+    private var version: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(version) (\(build))"
+    }
+
+    private func sourceLink(_ source: DataSource) -> some View {
+        Link(destination: source.url) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(source.name).foregroundStyle(Theme.ink)
+                Text(source.use).font(.mtsCaption).foregroundStyle(Theme.muted)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        }
     }
 }

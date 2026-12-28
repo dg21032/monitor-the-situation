@@ -1,6 +1,6 @@
 import SwiftUI
 
-private enum StreamEntry: Identifiable {
+private enum BriefEntry: Identifiable {
     case report(SitRep)
     case dump(InfoDump)
 
@@ -24,8 +24,8 @@ private enum StreamEntry: Identifiable {
     }
 
     /// Newest first. A report sits above the dump it analyzed, which shares its time.
-    static func timeline(reports: [SitRep], dumps: [InfoDump]) -> [StreamEntry] {
-        let all = reports.map { StreamEntry.report($0) } + dumps.map { StreamEntry.dump($0) }
+    static func timeline(reports: [SitRep], dumps: [InfoDump]) -> [BriefEntry] {
+        let all = reports.map { BriefEntry.report($0) } + dumps.map { BriefEntry.dump($0) }
         return all.sorted { first, second in
             if first.date != second.date { return first.date > second.date }
             return first.isReport && !second.isReport
@@ -33,7 +33,7 @@ private enum StreamEntry: Identifiable {
     }
 }
 
-struct StreamView: View {
+struct BriefView: View {
     let board: Board
 
     @Environment(FeedStore.self) private var feed
@@ -47,7 +47,7 @@ struct StreamView: View {
 
     var body: some View {
         let state = feed.state(board.id)
-        let entries = StreamEntry.timeline(reports: state.reports, dumps: state.dumps)
+        let entries = BriefEntry.timeline(reports: state.reports, dumps: state.dumps)
         let byID = Dictionary(state.items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Theme.gutter) {
