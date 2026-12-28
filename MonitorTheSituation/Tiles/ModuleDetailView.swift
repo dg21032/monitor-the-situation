@@ -64,6 +64,7 @@ struct ModuleDetailView: View {
         case .feed: FeedDetail(module: current, board: board)
         case .situation: SituationDetail(module: current, board: board)
         case .media: MediaDetail(module: current, board: board)
+        case .traffic: TrafficDetail(module: current)
         case .hazards: HazardsDetail(module: current, board: board)
         case .volume: VolumeDetail(module: current, board: board)
         case .clocks: ClocksDetail(module: current)

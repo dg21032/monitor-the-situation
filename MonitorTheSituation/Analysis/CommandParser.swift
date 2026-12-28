@@ -148,6 +148,7 @@ private let keywordTable: [Keyword] = [
     Keyword(words: ["situation"], target: .module(.situation)),
     Keyword(words: ["media", "video"], target: .module(.media)),
     Keyword(words: ["hazards", "map"], target: .module(.hazards)),
+    Keyword(words: ["ships", "flights", "planes", "vessels", "boats", "traffic"], target: .module(.traffic)),
     Keyword(words: ["volume"], target: .module(.volume)),
     Keyword(words: ["clocks"], target: .module(.clocks)),
     Keyword(words: ["notes"], target: .module(.notes)),

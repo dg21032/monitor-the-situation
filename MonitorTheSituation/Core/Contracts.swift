@@ -48,6 +48,19 @@ protocol CalendarProviding: Sendable {
     func events(from start: Date, to end: Date) async throws -> [EconomicEvent]
 }
 
+protocol AircraftProviding: Sendable {
+    func aircraft(in region: TrafficRegion) async throws -> [Aircraft]
+}
+
+protocol VesselProviding: Sendable {
+    func vessels(in region: TrafficRegion) async throws -> VesselReport
+}
+
+protocol TransitProviding: Sendable {
+    /// Ships through a passage per day, oldest first.
+    func transits(passage: String) async throws -> [DailyTransits]
+}
+
 struct AnalysisInput: Sendable {
     var board: Board
     /// Everything currently held for the board, newest first.

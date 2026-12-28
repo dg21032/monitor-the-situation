@@ -208,7 +208,7 @@ final class FeedStore {
                 outcome = true
             case .volume:
                 outcome = try await loadVolume(module.config.query)
-            case .calendar, .clocks, .notes:
+            case .calendar, .traffic, .clocks, .notes:
                 break
             }
             moduleErrors[module.id] = nil

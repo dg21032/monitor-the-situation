@@ -39,7 +39,7 @@ struct Board: Identifiable, Codable, Hashable, Sendable {
 // MARK: - Modules
 
 enum ModuleKind: String, Codable, CaseIterable, Identifiable, Sendable {
-    case watchlist, portfolio, chart, compare, world, calendar, feed, situation, media, hazards, volume, clocks, notes
+    case watchlist, portfolio, chart, compare, world, calendar, feed, situation, media, hazards, traffic, volume, clocks, notes
     var id: String { rawValue }
 
     var label: String {
@@ -54,6 +54,7 @@ enum ModuleKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .situation: "Situation tracker"
         case .media: "Media"
         case .hazards: "Hazard map"
+        case .traffic: "Ships and planes"
         case .volume: "Coverage volume"
         case .clocks: "World clocks"
         case .notes: "Notes"
@@ -72,6 +73,7 @@ enum ModuleKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .situation: "scope"
         case .media: "play.rectangle"
         case .hazards: "map"
+        case .traffic: "ferry"
         case .volume: "waveform.path.ecg"
         case .clocks: "clock"
         case .notes: "note.text"
@@ -90,6 +92,7 @@ enum ModuleKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .situation: "One story tracked across all outlets"
         case .media: "Video and image-led coverage"
         case .hazards: "Earthquakes and natural events"
+        case .traffic: "Live traffic through a strait or canal"
         case .volume: "How much the world is covering a topic"
         case .clocks: "Local time and market hours"
         case .notes: "Your own running notes"

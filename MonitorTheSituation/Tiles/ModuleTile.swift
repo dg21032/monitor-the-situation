@@ -64,6 +64,7 @@ struct ModuleTile: View {
         case .feed: FeedTile(module: current, board: board)
         case .situation: SituationTile(module: current, board: board)
         case .media: MediaTile(module: current, board: board)
+        case .traffic: TrafficTile(module: current)
         case .hazards: HazardsTile(module: current, board: board)
         case .volume: VolumeTile(module: current, board: board)
         case .clocks: ClocksTile(module: current)

@@ -120,7 +120,7 @@ extension FeedStore {
             return !items(for: module, on: board).isEmpty
         case .volume:
             return !(volumes[module.config.query] ?? []).isEmpty
-        case .calendar, .clocks, .notes:
+        case .calendar, .traffic, .clocks, .notes:
             return true
         }
     }

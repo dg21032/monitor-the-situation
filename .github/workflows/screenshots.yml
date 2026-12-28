@@ -21,7 +21,8 @@ jobs:
           set -o pipefail
           xcodebuild build -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -derivedDataPath build \
             -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log > /dev/null || { grep "error:" build.log | sort -u; exit 1; }
-      - run: |
+      - timeout-minutes: 26
+        run: |
           export HINGE_DEVICE=$(xcrun simctl list devices available | grep 'iPhone Duo' | tail -1 | grep -oE '[0-9A-F-]{36}')
           mkdir -p shots
           hinge() { tools/hinge/bin/hinge "$@"; }
@@ -32,6 +33,7 @@ jobs:
           run() { xcrun simctl launch --terminate-running-process "$D" "$APP" -skipIntro YES "$@" > /dev/null; }
           snap() { name=$1; wait=$2; shift 2; run "$@"; sleep "$wait"; hinge screenshot "shots/$name.png" > /dev/null; }
           run; sleep 75 # first load of every board
+          snap closed-STR-top 14 -board STR; snap closed-traffic 25 -board STR -module traffic
           for b in FAV MKT NAT STR; do snap closed-$b 9 -board $b; done
           snap closed-brief 7 -board STR -brief YES
           snap closed-focus 7 -board MKT -focus YES
@@ -45,6 +47,7 @@ jobs:
           xcrun simctl ui "$D" content_size large
           hinge open --wait || sleep 5
           for b in FAV MKT STR; do snap open-$b 9 -board $b; done
+          snap open-traffic 20 -board STR -module traffic
           snap open-company 12 -board MKT -company NVDA
           snap open-themes 6 -board MKT -sheet themes
           snap open-focus 7 -board STR -focus YES
@@ -61,6 +64,7 @@ jobs:
             D="$P"; run; sleep 60
             for b in FAV MKT; do run -board $b; sleep 9; xcrun simctl io "$P" screenshot shots/phone-$b.png; done
             run -board MKT -company NVDA; sleep 20; xcrun simctl io "$P" screenshot shots/phone-company.png
+            run -board STR -module traffic; sleep 16; xcrun simctl io "$P" screenshot shots/phone-traffic.png
             run -board MKT -module world; sleep 16; xcrun simctl io "$P" screenshot shots/phone-world.png
             D="$HINGE_DEVICE"
           fi

@@ -60,6 +60,15 @@ struct ModuleEditorView: View {
             querySection
         case .clocks:
             TimeZoneSection(ids: $module.config.timeZoneIDs)
+        case .traffic:
+            Section("Region") {
+                Picker("Region", selection: $module.config.query) {
+                    ForEach(TrafficRegion.all) { region in
+                        Text(region.name).tag(region.id)
+                    }
+                }
+            }
+            .textCase(nil)
         case .portfolio, .world, .calendar, .hazards, .notes:
             EmptyView()
         }
