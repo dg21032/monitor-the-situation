@@ -42,11 +42,14 @@ struct BoardStrip: View {
 
 struct BoardTab: View {
     let board: Board
+    /// Takes the full width, so that a column of tabs lines up.
+    let fills: Bool
     @Environment(BoardStore.self) private var boards
     @Environment(FeedStore.self) private var feed
 
-    init(board: Board) {
+    init(board: Board, fills: Bool = false) {
         self.board = board
+        self.fills = fills
     }
 
     var body: some View {
@@ -55,7 +58,7 @@ struct BoardTab: View {
         Button {
             boards.select(board.id)
         } label: {
-            Text(board.code)
+            Text(board.code).frame(maxWidth: fills ? .infinity : nil)
         }
         .buttonStyle(SquareButtonStyle(isOn: isOn))
         .overlay(alignment: .topTrailing) {

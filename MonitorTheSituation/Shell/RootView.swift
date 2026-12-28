@@ -28,7 +28,7 @@ struct RootView: View {
     }
 
     #if DEBUG
-    /// For screenshots: `-board MKT -stream YES -sheet overview`.
+    /// For screenshots: `-board MKT -stream YES -detail 0 -sheet overview`.
     private func applyLaunchArguments() {
         let defaults = UserDefaults.standard
         if let code = defaults.string(forKey: "board"), let board = boards.boards.first(where: { $0.code == code }) {
@@ -36,8 +36,9 @@ struct RootView: View {
         }
         if defaults.bool(forKey: "stream"), let id = boards.selectedID { shell.streamBoards.insert(id) }
         if defaults.string(forKey: "sheet") == "overview" { shell.sheet = .overview }
-        if defaults.bool(forKey: "detail"), let board = boards.selected, let module = board.modules.first {
-            shell.detail = ModuleRef(boardID: board.id, moduleID: module.id)
+        if let number = Int(defaults.string(forKey: "detail") ?? ""), let board = boards.selected,
+           board.modules.indices.contains(number) {
+            shell.detail = ModuleRef(boardID: board.id, moduleID: board.modules[number].id)
         }
     }
     #endif

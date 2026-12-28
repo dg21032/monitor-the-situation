@@ -77,6 +77,10 @@ struct SitRepCard: View {
         }
     }
 
+    private func outlets(_ names: [String]) -> String {
+        names.count > 4 ? names.prefix(3).joined(separator: ", ") + " and \(names.count - 3) more" : names.joined(separator: ", ")
+    }
+
     private func developmentButton(_ development: Development) -> some View {
         Button {
             openID = openID == development.id ? nil : development.id
@@ -88,7 +92,7 @@ struct SitRepCard: View {
                         .font(.mtsHeadline)
                         .foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.leading)
-                    Text("Score \(development.score). \(development.sourceNames.joined(separator: ", "))")
+                    Text("Score \(development.score). \(outlets(development.sourceNames))")
                         .font(.mtsCaption)
                         .foregroundStyle(Theme.muted)
                         .multilineTextAlignment(.leading)

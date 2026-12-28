@@ -319,7 +319,7 @@ struct RulesAnalyzer: SitRepAnalyzing {
         var notes: [String] = []
         for quote in movers(input.quotes).prefix(2) {
             let direction = quote.change > 0 ? "up" : "down"
-            notes.append("\(quote.symbol) is \(direction) \(Self.percent(quote.changePercent)) on the day.")
+            notes.append("\(Self.label(quote)) is \(direction) \(Self.percent(quote.changePercent)) on the day.")
         }
         if let note = portfolioNote(input) { notes.append(note) }
 
@@ -374,6 +374,11 @@ struct RulesAnalyzer: SitRepAnalyzing {
         return "\(scope) \(direction) \(style.format(abs(change))) on the day (\(sign)\(Self.percent(change / base * 100)))."
     }
 
+    /// Index and futures codes such as ^VIX and CL=F are hard to read, so those use the name.
+    private static func label(_ quote: Quote) -> String {
+        quote.symbol.contains("^") || quote.symbol.contains("=") ? quote.name : quote.symbol
+    }
+
     /// True when a title names the ticker in capitals or the company's first distinctive word.
     static func mentions(_ title: String, symbol: String, name: String) -> Bool {
         let words = title.split(whereSeparator: { (c: Character) -> Bool in !(c.isLetter || c.isNumber) }).map(String.init)
@@ -408,7 +413,7 @@ struct RulesAnalyzer: SitRepAnalyzing {
         for quote in movers(input.quotes) {
             if items.contains(where: { Self.mentions($0.title, symbol: quote.symbol, name: quote.name) }) { continue }
             let direction = quote.change > 0 ? "up" : "down"
-            result.append("\(quote.symbol) is \(direction) \(Self.percent(quote.changePercent)) with no matching headline on this board.")
+            result.append("\(Self.label(quote)) is \(direction) \(Self.percent(quote.changePercent)) with no matching headline on this board.")
             break
         }
 

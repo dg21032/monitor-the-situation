@@ -25,6 +25,8 @@ struct BoardPager: View {
         .scrollPosition(id: $page)
         .scrollIndicators(.hidden)
         .scrollDisabled(boards.isFocused)
+        // Scroll content is drawn under the safe area, where iPhone Duo keeps its clock.
+        .clipShape(Rectangle())
         .onAppear { page = boards.selectedID }
         .onChange(of: page) { _, new in
             pageChanged(new)

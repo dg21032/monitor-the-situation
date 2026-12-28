@@ -106,7 +106,7 @@ private struct DuoRail: View {
             ScrollView {
                 VStack(spacing: 4) {
                     ForEach(boards.boards) { board in
-                        BoardTab(board: board)
+                        BoardTab(board: board, fills: true)
                     }
                 }
             }
@@ -116,12 +116,13 @@ private struct DuoRail: View {
             railButton("gearshape", label: "Settings") { shell.sheet = .settings }
         }
         .padding(.vertical, Theme.gap)
+        .padding(.horizontal, 4)
         .frame(width: width)
     }
 
     private func railButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
+            Image(systemName: symbol).frame(maxWidth: .infinity)
         }
         .buttonStyle(SquareButtonStyle())
         .accessibilityLabel(label)

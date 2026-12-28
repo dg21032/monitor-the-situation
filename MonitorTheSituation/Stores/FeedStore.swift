@@ -33,6 +33,8 @@ final class FeedStore {
     /// Last failure per module, cleared on success.
     private(set) var moduleErrors: [UUID: String] = [:]
     private(set) var refreshing: Set<UUID> = []
+    /// Boards loaded since launch. Saved data is shown at once but always refreshed.
+    private var refreshedThisLaunch: Set<UUID> = []
 
     private let feeds: any FeedProviding
     private let market: any QuoteProviding
@@ -54,6 +56,9 @@ final class FeedStore {
         self.writer = writer
         self.library = library
         self.disk = disk
+        quotes = disk.load("quotes") ?? [:]
+        charts = disk.load("charts") ?? [:]
+        volumes = disk.load("volumes") ?? [:]
     }
 
     // MARK: Reading
@@ -89,7 +94,7 @@ final class FeedStore {
     }
 
     func isStale(_ board: Board, now: Date = .now) -> Bool {
-        guard let last = states[board.id]?.refreshedAt else { return true }
+        guard refreshedThisLaunch.contains(board.id), let last = states[board.id]?.refreshedAt else { return true }
         return now.timeIntervalSince(last) >= Double(board.refreshMinutes) * 60
     }
 
@@ -107,6 +112,8 @@ final class FeedStore {
             }
         }
         if Task.isCancelled { return }
+        refreshedThisLaunch.insert(board.id)
+        saveNumbers()
         await fileReport(for: board)
     }
 
@@ -295,6 +302,12 @@ final class FeedStore {
             states[board.id]?.reports[index] = rewritten
             persist(board.id)
         }
+    }
+
+    private func saveNumbers() {
+        disk.save(quotes, as: "quotes")
+        disk.save(charts, as: "charts")
+        disk.save(volumes, as: "volumes")
     }
 
     private func persist(_ boardID: UUID) {

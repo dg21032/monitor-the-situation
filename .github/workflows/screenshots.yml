@@ -33,7 +33,7 @@ jobs:
             show -board $b -stream YES; sleep 6; hinge screenshot shots/closed-$b-stream.png
           done
           show -sheet overview; sleep 6; hinge screenshot shots/closed-overview.png
-          show -board MKT -detail YES; sleep 8; hinge screenshot shots/closed-detail.png
+          for d in 'MKT 1' 'STR 1' 'STR 2' 'NAT 0'; do set -- $d; show -board $1 -detail $2; sleep 25; hinge screenshot shots/detail-$1-$2.png; done
           hinge open --wait || sleep 5
           for b in FAV MKT NAT STR; do show -board $b; sleep 10; hinge screenshot shots/open-$b.png; done
           hinge 100; sleep 4; hinge screenshot shots/half.png
