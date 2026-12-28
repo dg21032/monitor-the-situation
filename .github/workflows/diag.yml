@@ -1,0 +1,11 @@
+name: Diag
+on: { push: { branches: [diag2] } }
+jobs:
+  why:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          UA="MonitorTheSituation/1.0 (+https://github.com/dg21032/monitor-the-situation)"
+          for u in https://data.sec.gov/submissions/CIK0001045810.json https://www.sec.gov/files/company_tickers.json https://www.bls.gov/schedule/news_release/bls.ics; do
+            echo "=== $u"; curl -s -m 20 --compressed -A "$UA" "$u" | sed -e 's/<[^>]*>/ /g' | tr -s ' \n' | tail -c 1300; echo
+          done
