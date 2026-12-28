@@ -1,0 +1,27 @@
+name: Diag
+on: { push: { branches: [diag3] } }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          UA='MonitorTheSituation/1.0 (+https://github.com/dg21032/monitor-the-situation)'
+          get() { echo "XXX $1"; curl -sS -m 40 -A "$UA" -w '\nXXX status %{http_code} size %{size_download}\n' "$2" -o out.json || true; }
+          get ships 'https://ais.openwaters.io/v1/vessels?bbox=24.2,54.0,28.6,58.8&max_age=2h'
+          python3 - <<'P'
+          import json,collections
+          d=json.load(open('out.json')); print('XXX', {k:v for k,v in d.items() if k!='features'}); f=d['features']; print('XXX n',len(f))
+          keys=collections.Counter(k for x in f for k in x['properties']); print('XXX',keys)
+          for k in ('kind','type','source','nav_status','class','flag'): print('XXX',k,collections.Counter(str(x['properties'].get(k)) for x in f).most_common(12))
+          for x in f[:3]: print('XXX',json.dumps(x))
+          P
+          for b in 0,40,14.9,46 28.8,31.4,31.8,33.4 -0.5,99.5,4.7,104.5 50,-0.2,52,3; do get "ships $b" "https://ais.openwaters.io/v1/vessels?bbox=$b&max_age=2h"; python3 -c "import json;d=json.load(open('out.json'));print('XXX n',len(d.get('features',[])),d.get('truncated'),list(d.get('attribution',{})))"; done
+          get planes 'https://api.adsb.lol/v2/lat/26.4000/lon/56.4000/dist/130'
+          python3 -c "
+          import json;d=json.load(open('out.json'));a=d['ac'];print('XXX',{k:v for k,v in d.items() if k!='ac'},len(a));print('XXX',sum(1 for x in a if x.get('nac_p',9)<8 and x.get('nic',9)<7),sum(1 for x in a if x.get('nac_p',9)==0))
+          for x in a[:2]: x.pop('r',0); print('XXX',json.dumps(x))"
+          B='https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Chokepoints_Data/FeatureServer/0/query'
+          get transits "$B?where=portname%3D%27Strait%20of%20Hormuz%27&outFields=date,n_total,n_tanker,n_cargo&orderByFields=date%20DESC&resultRecordCount=400&f=json"
+          python3 -c "import json;d=json.load(open('out.json'));print('XXX',str(d)[:300]);f=d['features'];print('XXX',len(f),[x['attributes'] for x in f[:5]],f[-1])"
+          get names "$B?where=1%3D1&outFields=portname,portid&returnDistinctValues=true&returnGeometry=false&f=json"
+          python3 -c "import json;d=json.load(open('out.json'));print('XXX',sorted((x['attributes']['portid'],x['attributes']['portname']) for x in d['features']))"
