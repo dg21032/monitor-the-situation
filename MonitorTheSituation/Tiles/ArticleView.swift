@@ -96,6 +96,7 @@ struct ArticleView: View {
         case .subscribersOnly:
             return "The full article is for subscribers, so there is no summary."
         case .previewOnly:
+            if ArticleClient.usuallyNeedsSubscription(item.url) { return "This outlet usually needs a subscription, so there is no summary." }
             return "The article text could not be read here, so there is no summary."
         }
     }
