@@ -1,0 +1,80 @@
+## Markets 92 items 3 reports
+Counter({'nyt-business': 50, 'cnbc-top': 31, 'marketwatch': 11})
+rules | New, reported only by CNBC: “U.S. strikes on Cuba disrupted flights. What travel insurance may cover”. | This update brought 1 new item; the last 48 hours hold 45 items from 3 outlets, merged into 45 stories. Of the 8 listed stories, 1 is new, 6 are steady and 1 is fading. Only CNBC reports the top-ranked story. | ['CBOE Volatility Index is up 5.3% on the day.', 'NVDA, which you watch, is in a headline from NYT Business: “Singapore Charges Megaspeed in Nvidia Chip Diversion Case”.'] | ['CBOE Volatility Index is up 5.3% with no matching headline on this board.', 'No coverage of “Fed” in the last 48 hours.', 'Wait for a second source on “U.S. strikes on Cuba disrupted flights. What travel insurance may cover”. Only CNBC has it so far.']
+   new 30 1 ['CNBC'] U.S. strikes on Cuba disrupted flights. What travel insurance may cover
+   fading 27 1 ['CNBC'] Trump could hike tariffs on Canadian vehicles and auto parts to 50% on Jan. 1
+   steady 26 1 ['MarketWatch'] The ‘Dogs of the Dow’ have lagged the S&P 500 for years. This blue-chip strategy does better.
+   steady 26 1 ['MarketWatch'] Medicare Advantage to cut back on drugstore freebies, from bandages to vitamins, what’s next?
+   steady 26 1 ['CNBC'] U.S. investors double down on domestic prediction markets after regulatory losses in India
+   steady 25 1 ['MarketWatch'] This map shows why the strike on Cuba is rattling the natural-gas market
+   steady 25 1 ['NYT Business'] Singapore Charges Megaspeed in Nvidia Chip Diversion Case
+   steady 25 1 ['MarketWatch'] My brother took in our father, now he’s evicting my sisters from our family home. What can I do?
+rules | New, reported only by MarketWatch: “The ‘Dogs of the Dow’ have lagged the S&P 500 for years. This blue-chip strategy does...”. | This update brought 1 new item; the last 48 hours hold 44 items from 3 outlets, merged into 44 stories. Of the 8 listed stories, 1 is new, 6 are steady and 1 is fading. Only MarketWatch reports the top-ranked story. | ['CBOE Volatility Index is up 6.0% on the day.', 'NVDA, which you watch, is in a headline from NYT Business: “Singapore Charges Megaspeed in Nvidia Chip Diversion Case”.'] | ['CBOE Volatility Index is up 6.0% with no matching headline on this board.', 'No coverage of “Fed” in the last 48 hours.', 'Wait for a second source on “The ‘Dogs of the Dow’ have lagged the S&P 500 for years. This blue-chip strategy does...”. Only MarketWatch has it so far.']
+   new 30 1 ['MarketWatch'] The ‘Dogs of the Dow’ have lagged the S&P 500 for years. This blue-chip strategy does better.
+   fading 27 1 ['CNBC'] Trump could hike tariffs on Canadian vehicles and auto parts to 50% on Jan. 1
+   steady 26 1 ['MarketWatch'] Medicare Advantage to cut back on drugstore freebies, from bandages to vitamins, what’s next?
+   steady 26 1 ['CNBC'] U.S. investors double down on domestic prediction markets after regulatory losses in India
+   steady 26 1 ['MarketWatch'] This map shows why the strike on Cuba is rattling the natural-gas market
+   steady 26 1 ['NYT Business'] Singapore Charges Megaspeed in Nvidia Chip Diversion Case
+   steady 26 1 ['MarketWatch'] My brother took in our father, now he’s evicting my sisters from our family home. What can I do?
+   steady 25 1 ['NYT Business'] Lutnick’s Department Was Used to Move TikTok Funds to Trump’s Projects
+## Strait of Hormuz 104 items 4 reports
+Counter({'news-search': 103, 'yt-aljazeera': 1})
+rules | No major change; the top story is still “Tanker struck by unknown projectile near Oman in Strait of Hormuz: UKMTO”. | This update brought 1 new item; the last 48 hours hold 104 items from 49 outlets, merged into 66 stories. Of the 8 listed stories, 5 are steady and 3 are fading. The top-ranked story is carried by 8 outlets. | [] | []
+   steady 74 8 ['Anadolu Ajansı', 'Breakingthenews.net', 'Mehr News Agency', 'Middle East Eye', 'Middle East Online'] Tanker struck by unknown projectile near Oman in Strait of Hormuz: UKMTO
+   steady 73 5 ['Anadolu Ajansı', 'Kurdistan24', 'Latest news from Azerbaijan', 'Middle East Monitor', 'شفق نيوز'] Tanker hit near Strait of Hormuz, leaving one crew member injured
+   fading 70 16 ['ABNA English', 'Anadolu Ajansı', 'Apa.az', 'AzerNews', 'Mehr News Agency'] 3 oil tankers catch fire in Strait of Hormuz after hitting naval mines: Iranian navy
+   fading 53 3 ['Mehr News Agency', 'Middle East Eye', 'WANA News Agency'] 2 violating oil tankers exploded in north Khasab, west Hormuz
+   steady 46 3 ['8AM Media', 'صوت الإمارات'] Oil tanker targeted while departing the Strait of Hormuz; British authorities issue warnings to passing vessels
+   steady 42 2 ['EnergyNow.com', 'NewsCord'] Iranian Guard Reports Two Tankers Exploded Near Hormuz: how 19 outlets framed it
+   steady 42 2 ['A News', 'EnergyNow.com'] Iranian army says it downed US drone near Strait of Hormuz
+   fading 40 2 ['DD News', 'EnergyNow.com'] IRAN IN CONTROL: Iran Says Strait of Hormuz Will Remain Closed Until Conditions Are Met
+rules | Escalating across 2 outlets: “Iraq transfers oil shipping risks to buyers amid Hormuz disruptions”. | This update brought 1 new item; the last 48 hours hold 103 items from 48 outlets, merged into 65 stories. Of the 8 listed stories, 1 is escalating, 5 are steady and 2 are fading. The top-ranked story is carried by 8 outlets. | [] | ['See whether “Iraq transfers oil shipping risks to buyers amid Hormuz disruptions” keeps adding outlets; it has 2 now.']
+   steady 74 8 ['Anadolu Ajansı', 'Breakingthenews.net', 'Mehr News Agency', 'Middle East Eye', 'Middle East Online'] Tanker struck by unknown projectile near Oman in Strait of Hormuz: UKMTO
+   steady 73 5 ['Anadolu Ajansı', 'Kurdistan24', 'Latest news from Azerbaijan', 'Middle East Monitor', 'شفق نيوز'] Tanker hit near Strait of Hormuz, leaving one crew member injured
+   fading 70 16 ['ABNA English', 'Anadolu Ajansı', 'Apa.az', 'AzerNews', 'Mehr News Agency'] 3 oil tankers catch fire in Strait of Hormuz after hitting naval mines: Iranian navy
+   fading 53 3 ['Mehr News Agency', 'Middle East Eye', 'WANA News Agency'] 2 violating oil tankers exploded in north Khasab, west Hormuz
+   steady 46 3 ['8AM Media', 'صوت الإمارات'] Oil tanker targeted while departing the Strait of Hormuz; British authorities issue warnings to passing vessels
+   escalating 43 2 ['Crude Oil Prices Today | OilPrice.com', 'Oil & Gas 360'] Iraq transfers oil shipping risks to buyers amid Hormuz disruptions
+   steady 42 2 ['EnergyNow.com', 'NewsCord'] Iranian Guard Reports Two Tankers Exploded Near Hormuz: how 19 outlets framed it
+   steady 42 2 ['A News', 'EnergyNow.com'] Iranian army says it downed US drone near Strait of Hormuz
+## Natural hazards 221 items 5 reports
+Counter({'news-search': 112, 'usgs': 95, 'eonet': 14})
+rules | No major change; the top story is still “Rare December tropical disturbance designated Invest 95L in open Atlantic just days...”. | This update brought 1 new item; the last 48 hours hold 144 items from 77 outlets, merged into 102 stories. Of the 8 listed stories, 4 are steady and 4 are fading. The top-ranked story is carried by 6 outlets. | [] | ['No coverage of “flood” in the last 48 hours.']
+   steady 72 6 ['AL.com', 'FOX Weather', 'Index-Journal', 'News4JAX', 'NewsNation'] Rare December tropical disturbance designated Invest 95L in open Atlantic just days before 2027
+   fading 69 8 ['Fresno Bee', 'Magzter', 'Merced Sun-Star', 'Sacramento Bee', 'San Luis Obispo Tribune'] U.S. wildfire agencies have consolidated, except for one | Los Angeles Times - newspaper
+   steady 61 8 ['Fresno Bee', 'Sacramento Bee', 'San Luis Obispo Tribune'] Seismic activity on Dec. 27: Earthquake near San Ramon, CA reported - magnitude 2.3
+   fading 53 3 ['AL.com', 'Syracuse.com', 'Yahoo'] Massive East Coast storm brings hurricane-force gusts, leaves 400,000 without power
+   steady 47 1 ['USGS'] M 5.1 - 61 km WSW of Ternate, Indonesia
+   fading 45 1 ['USGS'] M 5.6 - 295 km E of Levuka, Fiji
+   fading 45 3 ['Fresno Bee', 'Merced Sun-Star', 'Sacramento Bee'] Earthquake struck area near Hollister, CA: 2.1 magnitude registered on Dec. 27
+   steady 44 2 ['Kazi Magazine', 'The Hype Magazine'] Hurricane Wisdom Signs Himself on New Single NIL
+rules | New, reported only by USGS: “M 4.7 - 153 km NNW of Caluula, Somalia”. | This update brought 1 new item; the last 48 hours hold 143 items from 76 outlets, merged into 101 stories. Of the 8 listed stories, 1 is new, 4 are steady and 3 are fading. The top-ranked story is carried by 6 outlets. | [] | ['No coverage of “flood” in the last 48 hours.', 'Wait for a second source on “M 4.7 - 153 km NNW of Caluula, Somalia”. Only USGS has it so far.']
+   steady 72 6 ['AL.com', 'FOX Weather', 'Index-Journal', 'News4JAX', 'NewsNation'] Rare December tropical disturbance designated Invest 95L in open Atlantic just days before 2027
+   fading 69 8 ['Fresno Bee', 'Magzter', 'Merced Sun-Star', 'Sacramento Bee', 'San Luis Obispo Tribune'] U.S. wildfire agencies have consolidated, except for one | Los Angeles Times - newspaper
+   steady 61 8 ['Fresno Bee', 'Sacramento Bee', 'San Luis Obispo Tribune'] Seismic activity on Dec. 27: Earthquake near San Ramon, CA reported - magnitude 2.3
+   steady 54 3 ['AL.com', 'Syracuse.com', 'Yahoo'] Massive East Coast storm brings hurricane-force gusts, leaves 400,000 without power
+   steady 47 1 ['USGS'] M 5.1 - 61 km WSW of Ternate, Indonesia
+   new 46 1 ['USGS'] M 4.7 - 153 km NNW of Caluula, Somalia
+   fading 45 1 ['USGS'] M 5.6 - 295 km E of Levuka, Fiji
+   fading 45 3 ['Fresno Bee', 'Merced Sun-Star', 'Sacramento Bee'] Earthquake struck area near Hollister, CA: 2.1 magnitude registered on Dec. 27
+## Favorites 196 items 9 reports
+Counter({'nyt-world': 56, 'guardian-world': 47, 'hn': 26, 'bbc-world': 23, 'ars': 21, 'npr-news': 12, 'verge': 11})
+rules | No major change; the top story is still “Scores injured as pro-Netanyahu protesters clash with Israeli police”. | This update brought 2 new items; the last 48 hours hold 162 items from 7 outlets, merged into 140 stories. Of the 8 listed stories, 5 are steady and 3 are fading. The top-ranked story is carried by 3 outlets. | ['AAPL, which you watch, is in a headline from The Verge: “The Apple Watch Series 12 is back to its best price ahead of the new year”.', 'NVDA, which you watch, is in a headline from NPR: “Singapore charges Megaspeed for alleged transfers of Nvidia AI chips”.'] | []
+   steady 58 4 ['BBC World', 'NYT World', 'The Guardian'] Scores injured as pro-Netanyahu protesters clash with Israeli police
+   fading 57 5 ['BBC World', 'NYT World', 'The Guardian'] Bangladesh’s Former Leader Sheikh Hasina Attempts Return From Exile, Her Party Says
+   steady 48 3 ['NYT World', 'The Guardian'] Trump claims Cuba posed ‘direct threat’ to US as he defends airstrikes
+   steady 46 2 ['BBC World', 'NYT World'] What to Know About the U.S. Military Strikes on Cuba
+   fading 46 3 ['BBC World', 'NYT World', 'The Guardian'] At least 21 die in Cameroon stadium crush before show by French rapper Tiakola
+   steady 43 2 ['BBC World', 'The Verge'] Trump says he will not sign bill that puts tight limits on AI chip exports
+   fading 42 3 ['BBC World', 'NPR'] Singapore charges Megaspeed for alleged transfers of Nvidia AI chips
+   steady 34 1 ['NYT World'] Trump’s Remarks on Taiwan Hint at Major Policy Change
+rules | New, reported only by NYT World: “Trump’s Remarks on Taiwan Hint at Major Policy Change”. | This update brought 1 new item; the last 48 hours hold 160 items from 7 outlets, merged into 138 stories. Of the 8 listed stories, 1 is new, 4 are steady and 3 are fading. The top-ranked story is carried by 3 outlets. | ['AAPL, which you watch, is in a headline from The Verge: “The Apple Watch Series 12 is back to its best price ahead of the new year”.', 'NVDA, which you watch, is in a headline from NPR: “Singapore charges Megaspeed for alleged transfers of Nvidia AI chips”.'] | ['Wait for a second source on “Trump’s Remarks on Taiwan Hint at Major Policy Change”. Only NYT World has it so far.']
+   steady 58 4 ['BBC World', 'NYT World', 'The Guardian'] Scores injured as pro-Netanyahu protesters clash with Israeli police
+   fading 57 5 ['BBC World', 'NYT World', 'The Guardian'] Bangladesh’s Former Leader Sheikh Hasina Attempts Return From Exile, Her Party Says
+   steady 48 3 ['NYT World', 'The Guardian'] Trump claims Cuba posed ‘direct threat’ to US as he defends airstrikes
+   steady 46 2 ['BBC World', 'NYT World'] What to Know About the U.S. Military Strikes on Cuba
+   fading 46 3 ['BBC World', 'NYT World', 'The Guardian'] At least 21 die in Cameroon stadium crush before show by French rapper Tiakola
+   steady 43 2 ['BBC World', 'The Verge'] Trump says he will not sign bill that puts tight limits on AI chip exports
+   fading 42 3 ['BBC World', 'NPR'] Singapore charges Megaspeed for alleged transfers of Nvidia AI chips
+   new 38 1 ['NYT World'] Trump’s Remarks on Taiwan Hint at Major Policy Change
