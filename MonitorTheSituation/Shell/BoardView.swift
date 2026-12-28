@@ -53,7 +53,10 @@ struct BoardPane: View {
 
     @Environment(FeedStore.self) private var feed
     @Environment(ShellState.self) private var shell
+    @Environment(BoardStore.self) private var boards
+    @Environment(VisitStore.self) private var visits
     @State private var width: CGFloat = 0
+    @State private var isScrolling = false
 
     init(board: Board, columns: Int? = nil, onOpenReport: @escaping () -> Void) {
         self.board = board
@@ -64,6 +67,10 @@ struct BoardPane: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.gap) {
+                if board.id == boards.selectedID && visits.anchors[board.id] != nil {
+                    CatchUpCard(board: board)
+                        .environment(\.isBoardScrolling, isScrolling)
+                }
                 SitRepSummaryBar(report: feed.latestReport(board.id), onOpen: onOpenReport)
                 if board.modules.isEmpty {
                     emptyMessage
@@ -74,6 +81,9 @@ struct BoardPane: View {
             .padding(Theme.gutter)
         }
         .refreshable { await feed.refresh(board) }
+        .onScrollPhaseChange { _, phase in
+            isScrolling = phase != .idle
+        }
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width
         } action: { newWidth in

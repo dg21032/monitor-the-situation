@@ -25,5 +25,10 @@ final class DiskStore: @unchecked Sendable {
         queue.async { try? data.write(to: target, options: .atomic) }
     }
 
+    func remove(_ name: String) {
+        let target = url(name)
+        queue.async { try? FileManager.default.removeItem(at: target) }
+    }
+
     private func url(_ name: String) -> URL { folder.appending(path: name + ".json") }
 }

@@ -51,4 +51,18 @@ enum BoardTemplates {
             Module(title: "Notes", kind: .notes, priority: .background, span: .wide),
         ], trackedTerms: [query], refreshMinutes: 3)
     }
+
+    /// A board split from one story on another board.
+    static func following(name: String, query: StoryQuery, note: String) -> Board {
+        var board = evolving(name: name, query: query.search)
+        board.trackedTerms = [query.subject]
+        for index in board.modules.indices {
+            switch board.modules[index].kind {
+            case .volume, .media: board.modules[index].config.query = query.subject
+            case .notes: board.modules[index].config.note = note
+            default: break
+            }
+        }
+        return board
+    }
 }
