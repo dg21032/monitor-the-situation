@@ -1,0 +1,16 @@
+name: Diag
+on: { push: { branches: [diag] } }
+jobs:
+  ua:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          M="65309461+dg21032@users.noreply.github.com"
+          t() { printf '%s | %s | ' "$1" "$2"; curl -s -m 20 -o /tmp/o -w '%{http_code} %{size_download}\n' -A "$2" --compressed "$1"; }
+          for u in https://www.sec.gov/files/company_tickers.json https://data.sec.gov/submissions/CIK0001045810.json https://data.sec.gov/api/xbrl/companyfacts/CIK0001045810.json https://www.bls.gov/schedule/news_release/bls.ics; do
+            t $u "MonitorTheSituation/1.0 (+https://github.com/dg21032/monitor-the-situation)"
+            t $u "MonitorTheSituation/1.0 ($M)"
+            t $u "Monitor The Situation $M"
+            sleep 1
+          done
+          head -c 600 /tmp/o
