@@ -1,0 +1,3 @@
+strait 25 -board STR
+traffic 20 -board STR -module traffic
+markets 12 -board MKT

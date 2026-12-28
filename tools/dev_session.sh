@@ -1,0 +1,46 @@
+#!/bin/bash
+# Keeps one Mac busy with the `dev` branch: build, unit tests, a few pictures, then wait for the next push.
+# Results go to the `dev-results` branch. Ends after 15 idle minutes or 2.5 hours.
+APP=com.dg21032.monitorthesituation
+start=$(date +%s); idle=$start; done_sha=""
+D=$(xcrun simctl list devices available | grep 'iPhone Duo' | tail -1 | grep -oE '[0-9A-F-]{36}')
+xcrun simctl boot "$D" & 
+out=$RUNNER_TEMP/results; rm -rf "$out"; git init -q "$out"
+git -C "$out" config user.name github-actions; git -C "$out" config user.email github-actions@users.noreply.github.com
+auth=$(git config --get-regexp 'http.*extraheader' | cut -d' ' -f2-)
+publish() {
+  git -C "$out" add -A
+  git -C "$out" commit -qm "$1" --allow-empty
+  git -C "$out" -c "http.https://github.com/.extraheader=$auth" push -qf "https://github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/dev-results
+}
+while :; do
+  git fetch -q --depth 1 origin dev; sha=$(git rev-parse FETCH_HEAD); now=$(date +%s)
+  if [ "$sha" = "$done_sha" ]; then
+    [ $((now - idle)) -gt 900 ] || [ $((now - start)) -gt 9000 ] && break
+    sleep 5; continue
+  fi
+  git checkout -qf FETCH_HEAD; rm -rf "$out"/*.txt "$out"/shots; mkdir -p "$out/shots"
+  echo "$sha" > "$out/sha.txt"
+  if xcodebuild build-for-testing -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -derivedDataPath build \
+      -destination "id=$D" CODE_SIGNING_ALLOWED=NO > build.log 2>&1; then
+    echo "BUILD OK $(( $(date +%s) - now ))s" > "$out/result.txt"
+    grep "warning:" build.log | sort -u | head -20 >> "$out/result.txt"
+    publish "Built ${sha::7}"
+    xcodebuild test-without-building -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -derivedDataPath build \
+      -destination "id=$D" -only-testing:MonitorTheSituationTests CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|Executed|FAILED|SUCCEEDED" | sort -u | head -60 >> "$out/result.txt"
+    echo "TESTS DONE $(( $(date +%s) - now ))s" >> "$out/result.txt"
+    publish "Tested ${sha::7}"
+    xcrun simctl install "$D" build/Build/Products/Debug-iphonesimulator/MonitorTheSituation.app
+    # Each line: name, seconds to wait, launch arguments.
+    while read -r name wait args; do
+      [ -z "$name" ] && continue
+      xcrun simctl launch --terminate-running-process "$D" $APP -skipIntro YES $args < /dev/null > /dev/null
+      sleep "$wait"; xcrun simctl io "$D" screenshot "$out/shots/$name.png" < /dev/null > /dev/null 2>&1
+    done < tools/dev_shots.txt
+    echo "ALL DONE $(( $(date +%s) - now ))s" >> "$out/result.txt"
+  else
+    { echo "BUILD FAILED"; grep "error:" build.log | sort -u | head -80; } > "$out/result.txt"
+  fi
+  publish "Finished ${sha::7}"
+  done_sha=$sha; idle=$(date +%s)
+done

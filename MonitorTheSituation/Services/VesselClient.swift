@@ -48,8 +48,8 @@ struct VesselClient: VesselProviding {
     }
 
     static func kind(_ code: Int?) -> VesselKind {
+        guard let code, code != 0 else { return .unknown }
         switch code {
-        case nil, 0: return .unknown
         case 80...89: return .tanker
         case 70...79: return .cargo
         case 60...69: return .passenger
