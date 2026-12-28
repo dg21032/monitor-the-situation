@@ -5,7 +5,7 @@ struct CompanyClient: CompanyProviding {
     var http: HTTP = .shared
 
     /// The SEC asks every caller to say who they are.
-    static let headers = ["User-Agent": "MonitorTheSituation/1.0 (+https://github.com/dg21032/monitor-the-situation)"]
+    static var headers: [String: String] { ContactIdentity.headers }
 
     func company(symbol: String) async throws -> CompanyProfile {
         let ticker = try await ticker(for: symbol)

@@ -46,6 +46,17 @@ final class DeskStore {
         }
     }
 
+    /// Refusals made without a contact email are worth asking about again once there is one.
+    func retryAfterContactChange() {
+        let refused = Array(companyErrors.keys)
+        companyErrors = [:]
+        let needsEvents = !events.contains { $0.source == "BLS" }
+        Task {
+            for symbol in refused { await loadCompany(symbol, force: true) }
+            if needsEvents { await loadEvents(force: true) }
+        }
+    }
+
     func search(_ text: String) async throws -> [SymbolMatch] { try await searcher.search(text) }
 
     /// Covers one week back and 60 days ahead. Schedules rarely change, so they are kept for 12 hours.

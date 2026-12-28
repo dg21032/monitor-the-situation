@@ -321,7 +321,8 @@ private struct DetailPlot: View {
                 AxisGridLine().foregroundStyle(Theme.line)
                 AxisValueLabel {
                     if let number = value.as(Double.self) {
-                        axisText(number.formatted(.number.notation(.compactName).precision(.significantDigits(1...5))))
+                        axisText(abs(number) < 1_000_000 ? number.formatted(.number.precision(.significantDigits(1...6)))
+                                 : number.formatted(.number.notation(.compactName)))
                     }
                 }
             }

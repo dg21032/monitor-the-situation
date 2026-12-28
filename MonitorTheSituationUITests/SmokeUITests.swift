@@ -10,6 +10,19 @@ final class SmokeUITests: XCTestCase {
         markets.tap()
         expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: markets)
         waitForExpectations(timeout: 5)
+        // The page has to follow the tab, not only the highlight.
+        let tile = app.buttons["Open S&P 500, priority 1"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: tile)
+        waitForExpectations(timeout: 5)
+    }
+
+    func testStartsOnTheChosenBoard() {
+        let app = Harness.launch(["-board", "MKT"])
+        let tile = app.buttons["Open S&P 500, priority 1"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 15))
+        expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: tile)
+        waitForExpectations(timeout: 8)
     }
 
     func testOpensTheBrief() throws {

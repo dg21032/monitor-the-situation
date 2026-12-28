@@ -165,3 +165,13 @@ final class CompanyTests: XCTestCase {
         XCTAssertEqual(CompactMoney.text(950), "950")
     }
 }
+
+final class ContactIdentityTests: XCTestCase {
+    func testOnlyAValidAddressIsSent() {
+        XCTAssertEqual(ContactIdentity.userAgent(email: "name@example.com"), "MonitorTheSituation/1.0 (name@example.com)")
+        for bad in ["", "name", "name@", "a b@example.com", "x@example.com\r\nHost: y"] {
+            XCTAssertFalse(ContactIdentity.isValid(bad), bad)
+            XCTAssertTrue(ContactIdentity.userAgent(email: bad).contains("github.com"))
+        }
+    }
+}

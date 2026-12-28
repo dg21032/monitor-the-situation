@@ -35,7 +35,7 @@ struct DuoShell: View {
         HStack(spacing: 0) {
             if !boards.isFocused {
                 DuoRail(isTight: isTight)
-                Rectangle().fill(Theme.line).frame(width: 1).ignoresSafeArea()
+                Rectangle().fill(Theme.line).frame(width: 1).ignoresSafeArea(edges: .bottom)
             }
             if let board = boards.selected {
                 panes(board)

@@ -18,6 +18,7 @@ struct SettingsView: View {
                         .tint(Theme.accentMark)
                 }
                 .textCase(nil)
+                ContactSection()
                 PriceKeySection()
                 CustomSourcesSection()
                 outletSection
@@ -65,6 +66,38 @@ struct SettingsView: View {
             }
         }
         .textCase(nil)
+    }
+}
+
+private struct ContactSection: View {
+    @Environment(DeskStore.self) private var desk
+    @AppStorage(ContactIdentity.key) private var email = ""
+
+    var body: some View {
+        Section {
+            TextField("Contact email", text: $email)
+                .keyboardType(.emailAddress)
+                .textContentType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .onSubmit { reload() }
+        } header: {
+            Text("Company filings and jobs data")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                if !email.isEmpty && !ContactIdentity.isValid(ContactIdentity.clean(email)) {
+                    Text("That does not look like an email address yet.")
+                }
+                Text("The SEC and the Bureau of Labor Statistics only answer apps that give a contact email. Yours stays on this phone and is sent only to those two.")
+            }
+        }
+        .textCase(nil)
+        .onDisappear { reload() }
+    }
+
+    private func reload() {
+        guard ContactIdentity.isSet else { return }
+        desk.retryAfterContactChange()
     }
 }
 

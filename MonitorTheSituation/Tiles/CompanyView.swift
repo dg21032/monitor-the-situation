@@ -266,6 +266,12 @@ struct CompanyView: View {
                 CompanyBars(profile: profile)
             }
             CompanyFilings(filings: profile.filings)
+        } else if desk.companyErrors[symbol] != nil && !ContactIdentity.isSet {
+            VStack(alignment: .leading, spacing: Theme.gap) {
+                note("The SEC only answers apps that give a contact email. Add one to see figures and filings. It stays on this phone and goes only to the SEC and the Bureau of Labor Statistics.")
+                Button("Add email in Settings") { shell.sheet = .settings }
+                    .buttonStyle(SquareButtonStyle())
+            }
         } else if let error = desk.companyErrors[symbol] {
             failure(error)
         } else {
@@ -416,6 +422,7 @@ struct CompanySectionTitle: View {
 
 private struct CompanyPriceChart: View {
     let quote: Quote
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var domain: ClosedRange<Double> {
         let values = quote.points.map(\.value)
@@ -441,7 +448,7 @@ private struct CompanyPriceChart: View {
             }
         }
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+            AxisMarks(values: .automatic(desiredCount: typeSize.isAccessibilitySize ? 1 : 4)) { _ in
                 AxisValueLabel().font(.mtsData).foregroundStyle(Theme.muted)
             }
         }

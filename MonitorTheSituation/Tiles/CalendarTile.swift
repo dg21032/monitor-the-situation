@@ -210,8 +210,12 @@ struct CalendarDetail: View {
                 retryButton
             }
             if !desk.events.isEmpty && !missingSources.isEmpty {
-                note("Nothing from \(missingSources.formatted()) in this list. It may not have loaded.")
-                retryButton
+                if missingSources.contains("BLS") && !ContactIdentity.isSet {
+                    note("Jobs and inflation dates come from the Bureau of Labor Statistics, which needs a contact email. Add one in Settings.")
+                } else {
+                    note("Nothing from \(missingSources.formatted()) in this list. It may not have loaded.")
+                    retryButton
+                }
             }
         }
         .padding(Theme.gutter)
@@ -305,7 +309,6 @@ private struct CalendarDetailRow: View {
     let event: EconomicEvent
     let onAdd: () -> Void
     @Environment(\.openURL) private var openURL
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(event: EconomicEvent, onAdd: @escaping () -> Void) {
         self.event = event
@@ -313,12 +316,14 @@ private struct CalendarDetailRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.gap) {
+        HStack(alignment: .center, spacing: 0) {
             summary
+            Spacer(minLength: Theme.gap)
             actions
         }
-        .padding(.horizontal, Theme.gutter)
-        .padding(.vertical, Theme.gap)
+        .padding(.leading, Theme.gutter)
+        .padding(.trailing, 4)
+        .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -341,20 +346,25 @@ private struct CalendarDetailRow: View {
     }
 
     private var actions: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.gap))
-            : AnyLayout(HStackLayout(spacing: Theme.gap))
-        return layout {
-            Button("Add to Calendar", action: onAdd)
-                .buttonStyle(SquareButtonStyle())
+        HStack(spacing: 0) {
+            Button(action: onAdd) { icon("calendar.badge.plus") }
+                .buttonStyle(.plain)
                 .accessibilityLabel("Add to Calendar, \(event.title)")
             if let url = event.url {
-                Button("Source page") { openURL(url) }
-                    .buttonStyle(SquareButtonStyle())
+                Button { openURL(url) } label: { icon("arrow.up.right") }
+                    .buttonStyle(.plain)
                     .accessibilityLabel("Source page, \(event.title)")
                     .accessibilityAddTraits(.isLink)
             }
         }
+    }
+
+    private func icon(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.mtsHeadline)
+            .foregroundStyle(Theme.ink)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
     }
 }
 

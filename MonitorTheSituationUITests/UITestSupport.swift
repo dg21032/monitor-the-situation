@@ -5,7 +5,8 @@ enum Harness {
     /// Launches on the Favorites board with the first-launch sheet off.
     static func launch(_ arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-skipIntro", "YES", "-board", "FAV"] + arguments
+        let board = arguments.contains("-board") ? [] : ["-board", "FAV"]
+        app.launchArguments = ["-skipIntro", "YES"] + board + arguments
         app.launch()
         return app
     }

@@ -9,6 +9,9 @@ struct BoardPager: View {
     @State private var page: UUID? = nil
     /// Set while the pager follows a selection made elsewhere.
     @State private var isFollowing = false
+    /// The page really on screen, from the scroll offset.
+    @State private var visibleIndex = 0
+    @State private var isScrolling = false
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -36,7 +39,16 @@ struct BoardPager: View {
         }
         .onScrollPhaseChange { _, phase in
             if phase == .idle || phase == .interacting { isFollowing = false }
+            isScrolling = phase != .idle
         }
+        .onScrollGeometryChange(for: Int.self) { geometry in
+            let count = max(1, boards.boards.count)
+            let pageWidth = max(1, geometry.contentSize.width / CGFloat(count))
+            return Int(((geometry.contentOffset.x + geometry.contentInsets.leading) / pageWidth).rounded())
+        } action: { _, index in
+            visibleIndex = index
+        }
+        .task(id: boards.selectedID) { await settle() }
         .simultaneousGesture(pinch)
     }
 
@@ -51,6 +63,23 @@ struct BoardPager: View {
         isFollowing = !reduceMotion
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
             page = id
+        }
+    }
+
+    /// A scroll asked for before the first layout is lost, which would leave one board selected and another showing.
+    private func settle() async {
+        for _ in 0..<4 {
+            try? await Task.sleep(for: .milliseconds(450))
+            if Task.isCancelled { return }
+            guard let id = boards.selectedID, let index = boards.boards.firstIndex(where: { $0.id == id }) else { return }
+            if isScrolling { continue }
+            if visibleIndex == index { return }
+            isFollowing = true
+            page = nil
+            await Task.yield()
+            page = id
+            try? await Task.sleep(for: .milliseconds(100))
+            isFollowing = false
         }
     }
 

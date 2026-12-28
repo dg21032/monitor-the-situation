@@ -10,11 +10,9 @@ struct CalendarClient: CalendarProviding {
     private static let blsPage = "https://www.bls.gov/schedule/news_release/"
     private static let beaPage = "https://www.bea.gov/news/schedule"
     private static let fedPage = "https://www.federalreserve.gov/newsevents/calendar.htm"
-    /// BLS refuses clients it does not recognize.
-    private static let blsHeaders = ["User-Agent": "MonitorTheSituation/1.0 (+https://github.com/dg21032/monitor-the-situation)"]
 
     func events(from start: Date, to end: Date) async throws -> [EconomicEvent] {
-        async let bls = load(CalendarClient.blsFeed, headers: CalendarClient.blsHeaders) { data in
+        async let bls = load(CalendarClient.blsFeed, headers: ContactIdentity.headers) { data in
             try CalendarClient.decodeBLS(data)
         }
         async let bea = load(CalendarClient.beaFeed) { data in

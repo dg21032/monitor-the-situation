@@ -28,6 +28,7 @@ jobs:
           xcrun simctl boot "$HINGE_DEVICE" && xcrun simctl bootstatus "$HINGE_DEVICE" -b
           xcrun simctl install "$HINGE_DEVICE" build/Build/Products/Debug-iphonesimulator/MonitorTheSituation.app
           D="$HINGE_DEVICE"
+          xcrun simctl spawn "$D" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
           run() { xcrun simctl launch --terminate-running-process "$D" "$APP" -skipIntro YES "$@" > /dev/null; }
           snap() { name=$1; wait=$2; shift 2; run "$@"; sleep "$wait"; hinge screenshot "shots/$name.png" > /dev/null; }
           run; sleep 75 # first load of every board
@@ -39,7 +40,7 @@ jobs:
           for k in world calendar chart; do snap closed-$k 14 -board MKT -module $k; done
           for t in command alerts themes settings overview; do snap closed-$t 6 -board MKT -sheet $t; done
           snap closed-dune 7 -board MKT -theme dune
-          xcrun simctl ui "$D" appearance light; snap closed-light 7 -board FAV -appearance system; xcrun simctl ui "$D" appearance dark
+          xcrun simctl ui "$D" appearance light; snap closed-light 7 -board FAV -appearance system -theme matte; xcrun simctl ui "$D" appearance dark
           xcrun simctl ui "$D" content_size accessibility-extra-large; snap closed-large 8 -board MKT; snap closed-large-company 12 -board MKT -company NVDA
           xcrun simctl ui "$D" content_size large
           hinge open --wait || sleep 5
@@ -48,7 +49,7 @@ jobs:
           snap open-themes 6 -board MKT -sheet themes
           snap open-focus 7 -board STR -focus YES
           snap open-bivouac 7 -board MKT -theme bivouac
-          run -board MKT; sleep 7; hinge 100; sleep 4; hinge screenshot shots/half-book.png
+          run -board MKT -theme matte; sleep 7; hinge 100; sleep 4; hinge screenshot shots/half-book.png
           hinge open --wait || sleep 5
           hinge orient landscape-left; sleep 3; snap upright-MKT 8 -board MKT; hinge 100; sleep 4; hinge screenshot shots/half-laptop.png
           hinge open --wait || sleep 5; hinge orient portrait; sleep 2
@@ -60,7 +61,7 @@ jobs:
             D="$P"; run; sleep 60
             for b in FAV MKT; do run -board $b; sleep 9; xcrun simctl io "$P" screenshot shots/phone-$b.png; done
             run -board MKT -company NVDA; sleep 20; xcrun simctl io "$P" screenshot shots/phone-company.png
-            run -board MKT -module world; sleep 8; xcrun simctl io "$P" screenshot shots/phone-world.png
+            run -board MKT -module world; sleep 16; xcrun simctl io "$P" screenshot shots/phone-world.png
             D="$HINGE_DEVICE"
           fi
           dir=$(xcrun simctl get_app_container "$HINGE_DEVICE" "$APP" data)/Library/Application\ Support/MonitorTheSituation
