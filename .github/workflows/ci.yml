@@ -1,7 +1,8 @@
 name: CI
-# By hand, or when a `ci` branch is pushed: Mac minutes are billed on a private repository.
+# Runs on pushes to main and on pull requests. Skipped while the repository is private, because Mac minutes are billed there.
 on:
-  push: { branches: [ci, 'ci-*'] }
+  push: { branches: [main] }
+  pull_request:
   workflow_dispatch:
 permissions: { contents: read }
 concurrency:
@@ -9,6 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
+    if: ${{ !github.event.repository.private }}
     runs-on: xcode-27
     timeout-minutes: 30
     steps:

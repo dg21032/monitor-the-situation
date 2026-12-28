@@ -12,7 +12,7 @@ There are no third-party packages.
 
 ## CI and TestFlight
 
-`CI` builds and tests on an `xcode-27` runner. It runs by hand or when a `ci` or `ci-*` branch is pushed, because Mac minutes are billed on private repositories.
+`CI` builds and tests on an `xcode-27` runner for every push to `main` and every pull request. `Screenshots` runs the app with live data on an iPhone Duo simulator and saves pictures to the `screenshots` branch; run it by hand or push a `shots` branch. Both are skipped while the repository is private.
 
 `TestFlight` runs by hand or when the `testflight` branch is pushed. It registers the app ID, signs, builds and uploads. One-time setup:
 
@@ -21,10 +21,6 @@ There are no third-party packages.
 3. Create the app in App Store Connect with that bundle ID, then run it again.
 
 The certificate and profile are kept encrypted on the `signing` branch.
-
-## Status
-
-This code was written without access to a Swift compiler. It has passed a syntax parser and two read-through reviews. Expect to fix some compile errors on the first build.
 
 ## Data sources
 
