@@ -123,7 +123,8 @@ private struct CompareChart: View {
     private var count: Int { lines.first?.points.count ?? 0 }
 
     private var yDomain: ClosedRange<Double> {
-        let values = lines.flatMap { $0.points.map(\.value) } + [0]
+        var values: [Double] = [0]
+        for line in lines { values += line.points.map(\.value) }
         let low = values.min() ?? 0
         let high = values.max() ?? 1
         let pad = high > low ? (high - low) * 0.08 : 1
