@@ -1,0 +1,39 @@
+name: TestFlight
+# Runs when the `testflight` branch is pushed, or from the Actions tab. Never on pull requests.
+on:
+  push: { branches: [testflight] }
+  workflow_dispatch:
+permissions: { contents: write } # match saves encrypted signing files to the `signing` branch
+concurrency: testflight
+jobs:
+  upload:
+    if: github.event_name != 'pull_request'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      BUNDLE_ID: com.dg21032.monitorthesituation
+    steps:
+      - name: Check the App Store Connect secrets
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          missing=""
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Add these repository secrets first (Settings > Secrets and variables > Actions):$missing"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode_27.2.app && xcodebuild -version
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3", bundler-cache: true }
+      - run: ruby fastlane/quietly.rb bundle exec fastlane beta
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          GITHUB_TOKEN: ${{ github.token }}

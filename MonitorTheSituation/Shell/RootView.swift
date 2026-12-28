@@ -1,0 +1,149 @@
+import AppIntents
+import SwiftUI
+import UIKit
+
+struct RootView: View {
+    @Environment(BoardStore.self) private var boards
+    @Environment(FeedStore.self) private var feed
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
+
+    @State private var shell = ShellState()
+    @State private var refresher = RefreshLoop()
+
+    var body: some View {
+        content
+            .onChange(of: AppRouter.shared.requestedBoardID, initial: true) { _, id in
+                openRequested(id)
+            }
+            .onChange(of: boards.boards.map(\.name), initial: true) { _, _ in
+                MonitorShortcuts.updateAppShortcutParameters()
+            }
+            .onOpenURL { url in
+                AppRouter.shared.handle(url)
+            }
+    }
+
+    private var content: some View {
+        layout
+            .background(Theme.background.ignoresSafeArea())
+            .environment(shell)
+            .environment(\.refreshBoard, RefreshBoardAction { board in
+                refresher.refresh(board, feed: feed, force: true)
+            })
+            .sheet(item: sheetBinding) { sheet in
+                sheetContent(sheet)
+            }
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                handlePhase(phase)
+            }
+            .onChange(of: boards.isFocused && scenePhase == .active, initial: true) { _, keepAwake in
+                UIApplication.shared.isIdleTimerDisabled = keepAwake
+            }
+            .onChange(of: boards.selectedID) { _, _ in
+                selectionChanged()
+            }
+            .onChange(of: boards.isFocused) { _, isFocused in
+                // A module opened from the board beside must not stay up in focus.
+                if isFocused, shell.detail?.boardID != boards.selectedID { shell.detail = nil }
+            }
+            .onChange(of: boards.pairedID) { _, _ in
+                if let board = boards.paired { refresher.refresh(board, feed: feed) }
+            }
+            .onChange(of: RefreshSignature(boards.selected)) { old, new in
+                // Fetch for edited modules at once instead of waiting out the interval.
+                if old.boardID == new.boardID, let board = boards.selected {
+                    refresher.refresh(board, feed: feed, force: true)
+                }
+            }
+    }
+
+    @ViewBuilder private var layout: some View {
+        if sizeClass == .regular {
+            DuoShell()
+        } else {
+            CompactShell()
+        }
+    }
+
+    private var sheetBinding: Binding<ShellSheet?> {
+        Binding(get: { shell.sheet }, set: { shell.sheet = $0 })
+    }
+
+    @ViewBuilder private func sheetContent(_ sheet: ShellSheet) -> some View {
+        Group {
+            switch sheet {
+            case .overview:
+                OverviewView()
+            case .newBoard:
+                NewBoardView()
+            case .settings:
+                SettingsView()
+            case .editBoard(let id):
+                if let board = boards.board(id) {
+                    BoardEditorView(board: board)
+                }
+            }
+        }
+        .environment(shell)
+    }
+
+    private func handlePhase(_ phase: ScenePhase) {
+        switch phase {
+        case .active:
+            refresher.start(boards: boards, feed: feed)
+        case .background:
+            refresher.stop()
+            UIApplication.shared.isIdleTimerDisabled = false
+        default:
+            break
+        }
+    }
+
+    private func selectionChanged() {
+        if let detail = shell.detail, detail.boardID != boards.selectedID, detail.boardID != boards.pairedID {
+            shell.detail = nil
+        }
+        if let board = boards.selected { refresher.refresh(board, feed: feed) }
+    }
+
+    private func openRequested(_ id: UUID?) {
+        guard let id else { return }
+        AppRouter.shared.requestedBoardID = nil
+        guard boards.board(id) != nil else { return }
+        if boards.selectedID != id { boards.isFocused = false }
+        shell.sheet = nil
+        shell.detail = nil
+        boards.select(id)
+    }
+}
+
+/// The parts of a board that change what it fetches. Notes are left out so typing does not refetch.
+private struct RefreshSignature: Equatable {
+    var boardID: UUID?
+    var parts: [String]
+
+    init(_ board: Board?) {
+        boardID = board?.id
+        var result: [String] = board?.mutedTerms ?? []
+        for module in board?.modules ?? [] {
+            let config = module.config
+            result.append(module.id.uuidString)
+            result.append(config.query)
+            result.append(config.range.rawValue)
+            result.append(config.symbols.joined(separator: ","))
+            result.append(config.sourceIDs.joined(separator: ","))
+        }
+        parts = result
+    }
+}
+
+/// Lets any screen ask for an immediate refresh that is cancelled along with the loop.
+struct RefreshBoardAction {
+    var run: @MainActor (Board) -> Void = { _ in }
+    @MainActor func callAsFunction(_ board: Board) { run(board) }
+}
+
+extension EnvironmentValues {
+    @Entry var refreshBoard = RefreshBoardAction()
+}

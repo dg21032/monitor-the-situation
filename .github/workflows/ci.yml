@@ -1,0 +1,29 @@
+name: CI
+# By hand, or when a `ci` branch is pushed: Mac minutes are billed on a private repository.
+on:
+  push: { branches: [ci, 'ci-*'] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode_27.2.app && xcodebuild -version
+      - name: Build the app and its tests
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -derivedDataPath build \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log > /dev/null \
+            || { grep -E "error:|error :" build.log | sort -u | head -150; tail -30 build.log; exit 1; }
+          grep "warning:" build.log | sort -u | head -40 || true
+      - name: Test
+        run: |
+          set -o pipefail
+          id=$(xcrun simctl list devices available | grep 'iPhone Duo' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcodebuild test-without-building -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -derivedDataPath build \
+            -destination "id=$id" CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|failed|Executed|FAILED|SUCCEEDED"

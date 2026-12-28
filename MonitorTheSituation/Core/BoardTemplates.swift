@@ -1,0 +1,54 @@
+import Foundation
+
+enum BoardTemplates {
+    /// First-launch boards. New UUIDs are created on every call.
+    static func starters() -> [Board] { [favorites(), markets(), hazards(), evolving(name: "Strait of Hormuz", query: "Strait of Hormuz")] }
+
+    static func favorites() -> Board {
+        Board(name: "Favorites", code: "FAV", symbol: "star", kind: .standing, modules: [
+            Module(title: "Portfolio", kind: .portfolio, priority: .primary, span: .wide),
+            Module(title: "Top stories", kind: .feed, priority: .primary, span: .tall,
+                   config: ModuleConfig(sourceIDs: ["bbc-world", "nyt-world", "npr-news", "guardian-world"])),
+            Module(title: "Watchlist", kind: .watchlist, priority: .secondary, span: .wide,
+                   config: ModuleConfig(symbols: ["^GSPC", "^IXIC", "NVDA", "AAPL", "BTC-USD"])),
+            Module(title: "Technology", kind: .feed, priority: .secondary, span: .wide,
+                   config: ModuleConfig(sourceIDs: ["ars", "verge", "hn"])),
+            Module(title: "Clocks", kind: .clocks, priority: .background, span: .small,
+                   config: ModuleConfig(timeZoneIDs: ["America/New_York", "Europe/London", "Asia/Tokyo"])),
+            Module(title: "Notes", kind: .notes, priority: .background, span: .small),
+        ])
+    }
+
+    static func markets() -> Board {
+        Board(name: "Markets", code: "MKT", symbol: "chart.line.uptrend.xyaxis", kind: .standing, modules: [
+            Module(title: "S&P 500", kind: .chart, priority: .primary, span: .wide, config: ModuleConfig(symbols: ["^GSPC"])),
+            Module(title: "Watchlist", kind: .watchlist, priority: .primary, span: .tall,
+                   config: ModuleConfig(symbols: ["^GSPC", "^IXIC", "^VIX", "^TNX", "CL=F", "GC=F", "NVDA", "MSFT", "BTC-USD"])),
+            Module(title: "Market news", kind: .feed, priority: .secondary, span: .tall,
+                   config: ModuleConfig(sourceIDs: ["cnbc-top", "nyt-business", "marketwatch"])),
+            Module(title: "Exchanges", kind: .clocks, priority: .background, span: .small,
+                   config: ModuleConfig(timeZoneIDs: ["America/New_York", "Europe/London", "Asia/Hong_Kong"])),
+            Module(title: "Portfolio", kind: .portfolio, priority: .secondary, span: .small),
+        ], trackedTerms: ["Fed", "inflation", "earnings", "tariff"], refreshMinutes: 2)
+    }
+
+    static func hazards() -> Board {
+        Board(name: "Natural hazards", code: "NAT", symbol: "globe.americas", kind: .standing, modules: [
+            Module(title: "Active hazards", kind: .hazards, priority: .primary, span: .tall),
+            Module(title: "Storm coverage", kind: .situation, priority: .secondary, span: .wide,
+                   config: ModuleConfig(query: "earthquake OR hurricane OR wildfire")),
+        ], trackedTerms: ["earthquake", "hurricane", "wildfire", "flood"], refreshMinutes: 10)
+    }
+
+    /// A board that follows one developing situation.
+    static func evolving(name: String, query: String) -> Board {
+        let code = String(name.uppercased().filter(\.isLetter).prefix(3))
+        return Board(name: name, code: code.isEmpty ? "SIT" : code, symbol: "scope", kind: .evolving, modules: [
+            Module(title: "Situation", kind: .situation, priority: .primary, span: .tall, config: ModuleConfig(query: query)),
+            Module(title: "Coverage volume", kind: .volume, priority: .secondary, span: .wide, config: ModuleConfig(query: query)),
+            Module(title: "Media", kind: .media, priority: .secondary, span: .wide,
+                   config: ModuleConfig(sourceIDs: ["yt-aljazeera", "yt-bbc", "yt-dw"], query: query)),
+            Module(title: "Notes", kind: .notes, priority: .background, span: .wide),
+        ], trackedTerms: [query], refreshMinutes: 3)
+    }
+}
