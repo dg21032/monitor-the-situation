@@ -4,6 +4,11 @@ private func mediaItems(_ items: [SignalItem]) -> [SignalItem] {
     items.filter { $0.kind == .video || $0.imageURL != nil }
 }
 
+private func noMedia(_ module: Module) -> String {
+    module.config.query.isEmpty ? "No videos from these outlets yet."
+        : "No recent videos from these outlets mention \(module.config.query)."
+}
+
 private struct MediaCard: View {
     let item: SignalItem
     let titleLines: Int
@@ -90,7 +95,7 @@ struct MediaTile: View {
         } else {
             TileMessage(text: TileText.empty(isLoading: feed.refreshing.contains(board.id),
                                              error: feed.moduleErrors[module.id],
-                                             fallback: TileText.waiting))
+                                             fallback: noMedia(module)))
         }
     }
 
@@ -126,7 +131,7 @@ struct MediaDetail: View {
         let items = mediaItems(feed.items(for: module, on: board))
         if items.isEmpty {
             TileMessage(text: module.config.sourceIDs.isEmpty
-                        ? "Add video outlets in the module settings." : TileText.waiting)
+                        ? "Add video outlets in the module settings." : noMedia(module))
         } else {
             LazyVStack(alignment: .leading, spacing: Theme.gutter) {
                 ForEach(items) { item in

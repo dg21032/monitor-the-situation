@@ -35,6 +35,7 @@ final class FeedStore {
     private(set) var refreshing: Set<UUID> = []
     /// Boards loaded since launch. Saved data is shown at once but always refreshed.
     private var refreshedThisLaunch: Set<UUID> = []
+    private var volumeLoadedAt: [String: Date] = [:]
 
     private let feeds: any FeedProviding
     private let market: any QuoteProviding
@@ -140,7 +141,7 @@ final class FeedStore {
             case .hazards:
                 collect(try await hazards.hazards(), module, board)
             case .volume:
-                if !module.config.query.isEmpty { volumes[module.config.query] = try await coverage.volume(for: module.config.query) }
+                try await loadVolume(module.config.query)
             case .clocks, .notes:
                 break
             }
@@ -150,6 +151,14 @@ final class FeedStore {
         } catch {
             moduleErrors[module.id] = (error as? ServiceError)?.errorDescription ?? "Could not load this module."
         }
+    }
+
+    /// The source updates every 15 minutes and refuses frequent callers.
+    private func loadVolume(_ query: String) async throws {
+        guard !query.isEmpty else { return }
+        if let last = volumeLoadedAt[query], Date.now.timeIntervalSince(last) < 900 { return }
+        volumes[query] = try await coverage.volume(for: query)
+        volumeLoadedAt[query] = .now
     }
 
     func loadChart(symbol: String, range: ChartRange) async throws {
@@ -242,7 +251,10 @@ final class FeedStore {
         for (moduleID, items) in incoming {
             for item in items {
                 if byID[item.id] == nil { fresh.insert(item.id) }
-                byID[item.id] = item
+                // An undated item is stamped at every fetch, so the first date we saw is the one to keep.
+                var kept = item
+                if let known = byID[item.id] { kept.publishedAt = min(known.publishedAt, item.publishedAt) }
+                byID[item.id] = kept
             }
             let known = state.moduleItems[moduleID.uuidString] ?? []
             let ids = items.map(\.id)
@@ -323,16 +335,21 @@ final class FeedStore {
             .filter { !$0.isEmpty }
     }
 
-    /// True when any term's words all appear in the title or summary.
+    /// True when every word of any term appears in the title or summary.
     nonisolated static func matches(_ item: SignalItem, _ terms: [String]) -> Bool {
         let text = (item.title + " " + item.summary).lowercased()
-        let words = Set(text.split { !($0.isLetter || $0.isNumber) })
+        let words = Set(text.split { !($0.isLetter || $0.isNumber) }.map(String.init))
         return terms.contains { term in
-            let parts = term.split(separator: " ")
+            let parts = term.lowercased().split { !($0.isLetter || $0.isNumber) }.map(String.init)
             let long = parts.filter { $0.count > 2 }
-            if !long.isEmpty { return long.allSatisfy { text.contains($0) } }
-            // A term such as "AI" or "UK" has to appear as a whole word, or it would match nearly everything.
-            return !parts.isEmpty && parts.allSatisfy { words.contains($0) }
+            let needed = long.isEmpty ? parts : long
+            return !needed.isEmpty && needed.allSatisfy { part in words.contains { isForm($0, of: part) } }
         }
+    }
+
+    /// Whole words only, so "war" does not match "software". Longer words may end differently: Iran, Iranian.
+    nonisolated private static func isForm(_ word: String, of part: String) -> Bool {
+        if word == part || word == part + "s" { return true }
+        return part.count >= 4 && word.hasPrefix(part) && word.count <= part.count + 3
     }
 }
