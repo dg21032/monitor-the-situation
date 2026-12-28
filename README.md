@@ -1,6 +1,6 @@
 # Monitor The Situation
 
-A modular monitoring terminal for iPhone and iPhone Duo. Boards hold modules (prices, portfolio, news, a tracked situation, media, hazard map, coverage volume, clocks, notes). After each refresh the app files an analysis of what changed.
+A modular monitoring terminal for iPhone and iPhone Duo. Boards hold modules (prices, portfolio, news, a tracked situation, media, hazard map, ships and planes, coverage volume, clocks, notes). After each refresh the app files an analysis of what changed.
 
 ## Run it
 
@@ -31,6 +31,9 @@ The certificate and profile are kept encrypted on the `signing` branch.
 | News feed, media | RSS and Atom from each outlet, YouTube channel feeds | None |
 | Situation tracker | Google News RSS search | None |
 | Hazard map | USGS, NASA EONET | None |
+| Ships | Open Waters AIS, with AISHub | None |
+| Planes | adsb.lol, ODbL 1.0 | None |
+| Daily ships through Hormuz | IMF PortWatch, through straits.live | None |
 | Coverage volume | GDELT | None |
 
 Yahoo's endpoint is undocumented and can change or stop. Its terms, and Google News RSS terms, are worth checking before any App Store release. To swap a source, write a new type for the matching protocol in `Core/Contracts.swift` and pass it in `App/MonitorTheSituationApp.swift`.
