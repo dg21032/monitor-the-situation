@@ -63,6 +63,7 @@ struct RootView: View {
         if let minutes = Int(defaults.string(forKey: "away") ?? ""), let id = boards.selectedID {
             visits.backdate(id, minutes: minutes)
         }
+        if defaults.bool(forKey: "article") { await openTopArticle() }
         if defaults.bool(forKey: "story") { await openTopStory(follow: false) }
         if defaults.bool(forKey: "follow") { await openTopStory(follow: true) }
     }
@@ -87,6 +88,21 @@ struct RootView: View {
         case "settings": .settings
         case "newBoard": .newBoard
         default: nil
+        }
+    }
+
+    /// Opens the newest article with a direct link.
+    private func openTopArticle() async {
+        for _ in 0..<60 {
+            if let board = boards.selected, let item = feed.state(board.id).items.first(where: { (item: SignalItem) -> Bool in
+                guard item.kind == .article, let url = item.url else { return false }
+                return !ArticleClient.isRedirect(url)
+            }) {
+                shell.sheet = .article(item)
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(500))
+            if Task.isCancelled { return }
         }
     }
 
@@ -232,6 +248,8 @@ struct ShellSheetContent: View {
             IntroView()
         case .company(let symbol):
             CompanyView(symbol: symbol)
+        case .article(let item):
+            ArticleView(item: item)
         case .editBoard(let id):
             if let board = boards.board(id) {
                 BoardEditorView(board: board)

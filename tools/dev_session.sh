@@ -4,7 +4,8 @@
 APP=com.dg21032.monitorthesituation
 start=$(date +%s); idle=$start; done_sha=""
 D=$(xcrun simctl list devices available | grep 'iPhone Duo' | tail -1 | grep -oE '[0-9A-F-]{36}')
-xcrun simctl boot "$D" & 
+booted=""
+fast="ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO"
 out=$RUNNER_TEMP/results; rm -rf "$out"; git init -q "$out"
 git -C "$out" config user.name github-actions; git -C "$out" config user.email github-actions@users.noreply.github.com
 auth=$(git config --get-regexp 'http.*extraheader' | cut -d' ' -f2-)
@@ -22,10 +23,12 @@ while :; do
   git checkout -qf FETCH_HEAD; rm -rf "$out"/*.txt "$out"/shots; mkdir -p "$out/shots"
   echo "$sha" > "$out/sha.txt"
   if xcodebuild build-for-testing -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -derivedDataPath build \
-      -destination "id=$D" CODE_SIGNING_ALLOWED=NO > build.log 2>&1; then
+      -destination 'generic/platform=iOS Simulator' $fast > build.log 2>&1; then
     echo "BUILD OK $(( $(date +%s) - now ))s" > "$out/result.txt"
     grep "warning:" build.log | sort -u | head -20 >> "$out/result.txt"
     publish "Built ${sha::7}"
+    # The simulator starts after the first build, because both together starve this small Mac.
+    [ -z "$booted" ] && { xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" -b > /dev/null; booted=1; echo "SIMULATOR UP $(( $(date +%s) - now ))s" >> "$out/result.txt"; }
     xcodebuild test-without-building -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -derivedDataPath build \
       -destination "id=$D" -only-testing:MonitorTheSituationTests CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|Executed|FAILED|SUCCEEDED" | sort -u | head -60 >> "$out/result.txt"
     echo "TESTS DONE $(( $(date +%s) - now ))s" >> "$out/result.txt"

@@ -11,6 +11,7 @@ struct ModuleRef: Hashable {
 enum ShellSheet: Identifiable, Hashable {
     case overview, newBoard, settings, command, alerts, themes, intro
     case company(symbol: String)
+    case article(SignalItem)
     case editBoard(UUID)
     case story(boardID: UUID, storyID: String)
     case followStory(boardID: UUID, storyID: String)
@@ -25,6 +26,7 @@ enum ShellSheet: Identifiable, Hashable {
         case .themes: "themes"
         case .intro: "intro"
         case .company(let symbol): "company-\(symbol)"
+        case .article(let item): "article-\(item.id)"
         case .editBoard(let id): "edit-\(id.uuidString)"
         case .story(let boardID, let storyID): "story-\(boardID.uuidString)-\(storyID)"
         case .followStory(let boardID, let storyID): "follow-\(boardID.uuidString)-\(storyID)"

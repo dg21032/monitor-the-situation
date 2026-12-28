@@ -11,6 +11,7 @@ struct MonitorTheSituationApp: App {
     @State private var desk: DeskStore
     @State private var alerts: AlertStore
     @State private var traffic: TrafficStore
+    @State private var articles: ArticleStore
     @AppStorage("appearance") private var appearance = "dark"
     @Environment(\.scenePhase) private var scenePhase
     /// Held here because the notification center keeps only a weak reference.
@@ -37,6 +38,7 @@ struct MonitorTheSituationApp: App {
         _visits = State(initialValue: VisitStore())
         _desk = State(initialValue: DeskStore(company: CompanyClient(), searcher: SymbolSearchClient(), calendar: CalendarClient()))
         _alerts = State(initialValue: alerts)
+        _articles = State(initialValue: ArticleStore(client: ArticleClient(), summarizer: ArticleSummarizer()))
         _traffic = State(initialValue: TrafficStore(aircraft: AircraftClient(), vessels: VesselClient(), transits: TransitClient()))
         UNUserNotificationCenter.current().delegate = notifications
     }
@@ -51,6 +53,7 @@ struct MonitorTheSituationApp: App {
                 .environment(desk)
                 .environment(alerts)
                 .environment(traffic)
+                .environment(articles)
                 .preferredColorScheme(colorScheme)
                 .tint(Theme.ink)
         }
