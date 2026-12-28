@@ -22,7 +22,25 @@ struct RootView: View {
             .onOpenURL { url in
                 AppRouter.shared.handle(url)
             }
+            #if DEBUG
+            .task { applyLaunchArguments() }
+            #endif
     }
+
+    #if DEBUG
+    /// For screenshots: `-board MKT -stream YES -sheet overview`.
+    private func applyLaunchArguments() {
+        let defaults = UserDefaults.standard
+        if let code = defaults.string(forKey: "board"), let board = boards.boards.first(where: { $0.code == code }) {
+            boards.select(board.id)
+        }
+        if defaults.bool(forKey: "stream"), let id = boards.selectedID { shell.streamBoards.insert(id) }
+        if defaults.string(forKey: "sheet") == "overview" { shell.sheet = .overview }
+        if defaults.bool(forKey: "detail"), let board = boards.selected, let module = board.modules.first {
+            shell.detail = ModuleRef(boardID: board.id, moduleID: module.id)
+        }
+    }
+    #endif
 
     private var content: some View {
         layout
