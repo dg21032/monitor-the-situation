@@ -46,6 +46,9 @@ while :; do
       xcrun simctl launch --terminate-running-process "$D" $APP -skipIntro YES $args < /dev/null > /dev/null
       sleep "$wait"; HINGE_DEVICE=$D "$hinge/bin/hinge" screenshot "$out/shots/$name.png" < /dev/null >> "$out/shots.txt" 2>&1
     done < tools/dev_shots.txt
+    for report in $(find ~/Library/Logs/DiagnosticReports -name 'MonitorTheSituation*.ips' -newer "$out/sha.txt" 2>/dev/null | head -3); do
+      grep -oE '"(symbol|sourceFile|sourceLine|type|signal|indicator)" ?: ?("[^"]*"|[0-9]+)' "$report" | head -90 | tr '\n' ' ' >> "$out/crashes.txt"; echo >> "$out/crashes.txt"
+    done
     publish "Pictures ${sha::7}"
     # Slow screen tests, only the ones named here.
     only=$(sed '/^$/d; s/^/-only-testing:MonitorTheSituationUITests\//' tools/dev_ui_tests.txt)

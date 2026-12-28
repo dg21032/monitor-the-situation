@@ -84,7 +84,9 @@ final class TrafficStore {
     private func refreshPlanes(_ region: TrafficRegion) async {
         guard claim("planes", region, every: Self.interval) else { return }
         do {
-            snapshots[region.id]?.aircraft = try await aircraftSource.aircraft(in: region)
+            // Awaiting inside the assignment would hold `snapshots` open while ships load.
+            let aircraft = try await aircraftSource.aircraft(in: region)
+            snapshots[region.id]?.aircraft = aircraft
             snapshots[region.id]?.aircraftError = nil
         } catch is CancellationError {
             dueAt["planes" + region.id] = nil

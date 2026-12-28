@@ -20,6 +20,8 @@ struct BoardPager: View {
                     BoardView(board: board, isOnScreen: board.id == boards.selectedID)
                         .containerRelativeFrame(.horizontal)
                         .id(board.id)
+                        // Neighbors are loaded but off screen. VoiceOver moves between boards with the tabs.
+                        .accessibilityHidden(board.id != boards.selectedID)
                 }
             }
             .scrollTargetLayout()

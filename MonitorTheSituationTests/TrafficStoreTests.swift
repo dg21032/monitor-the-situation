@@ -78,6 +78,7 @@ enum TrafficFixtures {
 private struct FakePlanes: AircraftProviding {
     var error: ServiceError?
     func aircraft(in region: TrafficRegion) async throws -> [Aircraft] {
+        try? await Task.sleep(for: .milliseconds(40))
         if let error { throw error }
         return [Aircraft(id: "a", callsign: "TEST1", type: "", latitude: 26, longitude: 56, altitudeFeet: nil,
                          isOnGround: false, speedKnots: nil, track: nil, seenAt: .now, hasPoorGPS: false)]
@@ -86,7 +87,9 @@ private struct FakePlanes: AircraftProviding {
 
 private struct FakeShips: VesselProviding {
     func vessels(in region: TrafficRegion) async throws -> VesselReport {
-        VesselReport(vessels: [TrafficFixtures.vessel("1")], credits: ["Credit"])
+        // Overlaps the plane request, as it does live.
+        try? await Task.sleep(for: .milliseconds(20))
+        return VesselReport(vessels: [TrafficFixtures.vessel("1")], credits: ["Credit"])
     }
 }
 

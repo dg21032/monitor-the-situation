@@ -22,8 +22,15 @@ final class AccessibilityUITests: XCTestCase {
             if issue.auditType == .textClipped { return true }
             // Nothing to fix without an element: the audit also samples text it has already scrolled past.
             guard let element = issue.element, element.exists else { return true }
-            // Disabled controls are exempt from the contrast requirement.
-            if issue.auditType == .contrast && !element.isEnabled { return true }
+            // Disabled controls are exempt from the contrast requirement. Covered or scrolled-away text has nothing to measure.
+            if issue.auditType == .contrast && (!element.isEnabled || !element.isHittable) { return true }
+            // Invisible buttons that carry the hardware keyboard shortcuts. VoiceOver skips them.
+            if element.label == "Previous board" || element.label == "Next board" || element.label.hasPrefix("Board ") { return true }
+            // The system draws and sizes these bar buttons.
+            if ["Done", "Cancel"].contains(element.label) && (issue.auditType == .contrast || issue.auditType == .dynamicType) { return true }
+            // The keyboard and its suggestion bar.
+            let keyboard = app.keyboards.firstMatch
+            if keyboard.exists && element.frame.minY >= keyboard.frame.minY - 60 { return true }
             // System toolbar items keep their size and use the Large Content Viewer instead.
             if issue.auditType == .dynamicType && element.identifier.hasPrefix("toolbar.") { return true }
             // The map's legal link is drawn and sized by MapKit.

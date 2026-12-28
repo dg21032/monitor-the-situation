@@ -28,6 +28,8 @@ final class ArticleTests: XCTestCase {
         let summary = ArticleSummarizer.checked(gist: "12 ships turned back.", points: ["Two were damaged.", "Oil rose 9 percent."], source: "12 ships turned back, two damaged")
         XCTAssertEqual(summary?.points, ["Two were damaged."])
         XCTAssertNil(ArticleSummarizer.checked(gist: "13 ships turned back.", points: [], source: "12 ships"))
+        let rescued = ArticleSummarizer.checked(gist: "13 ships.", points: ["12 ships turned back.", "Two hit."], source: "12 ships")
+        XCTAssertEqual(rescued?.gist, "12 ships turned back.")
     }
 
     func testSubscriptionHosts() {

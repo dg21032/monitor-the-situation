@@ -1,4 +1,3 @@
-strait 40 -board STR
-traffic 20 -board STR -module traffic
+strait 30 -board STR
+traffic 25 -board STR -module traffic
 article 30 -board FAV -article YES
-markets 12 -board MKT

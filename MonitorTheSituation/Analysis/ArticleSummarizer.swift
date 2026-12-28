@@ -15,8 +15,8 @@ struct ArticleSummaryDraft {
 }
 
 protocol ArticleSummarizing: Sendable {
-    /// Nil when the on-device model is off, missing, or wrote something the article does not support.
-    func summary(title: String, body: String) async -> ArticleSummary?
+    /// Nil when the model wrote something the article does not support. Throws when it could not answer.
+    func summary(title: String, body: String) async throws -> ArticleSummary?
 }
 
 struct ArticleSummarizer: ArticleSummarizing {
@@ -34,17 +34,13 @@ struct ArticleSummarizer: ArticleSummarizing {
         return true
     }
 
-    func summary(title: String, body: String) async -> ArticleSummary? {
+    func summary(title: String, body: String) async throws -> ArticleSummary? {
         guard Self.isAvailable else { return nil }
         let source = Self.safe(title) + "\n" + Self.safe(body)
         let prompt = "Summarize this article.\nBEGIN ARTICLE\n\(source)\nEND ARTICLE"
-        do {
-            let session = LanguageModelSession(instructions: Self.instructions)
-            let draft = try await session.respond(to: prompt, generating: ArticleSummaryDraft.self).content
-            return Self.checked(gist: draft.gist, points: draft.points, source: source)
-        } catch {
-            return nil
-        }
+        let session = LanguageModelSession(instructions: Self.instructions)
+        let draft = try await session.respond(to: prompt, generating: ArticleSummaryDraft.self).content
+        return Self.checked(gist: draft.gist, points: draft.points, source: source)
     }
 
     /// Drops any sentence with a number that is not in the article.
@@ -53,9 +49,12 @@ struct ArticleSummarizer: ArticleSummarizing {
         func isSupported(_ text: String) -> Bool {
             !text.isEmpty && ModelWriter.numbers(in: text).allSatisfy { allowed.contains($0) }
         }
-        let main = tidy(gist)
-        let kept = points.map { tidy($0) }.filter { isSupported($0) }
-        guard isSupported(main), main.count <= 400 else { return nil }
+        var kept = points.map { tidy($0) }.filter { isSupported($0) }
+        var main = tidy(gist)
+        if !isSupported(main) || main.count > 400 {
+            guard kept.count >= 2 else { return nil }
+            main = kept.removeFirst()
+        }
         return ArticleSummary(gist: main, points: Array(kept.prefix(5)))
     }
 

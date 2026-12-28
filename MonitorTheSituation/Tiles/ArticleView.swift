@@ -88,6 +88,9 @@ struct ArticleView: View {
         if entry.summary != nil { return "Written on this phone from the article. It can be wrong, so check anything important." }
         switch entry.basis {
         case .article:
+            #if DEBUG
+            if let problem = entry.problem { return "Model error: \(problem.prefix(200))" }
+            #endif
             return ArticleSummarizer.isAvailable ? "No reliable summary could be written for this one."
                 : "Summaries need Apple Intelligence, and model analysis turned on in Settings."
         case .subscribersOnly:

@@ -13,7 +13,7 @@ struct TilePanel<Content: View>: View {
             HStack(spacing: 6) {
                 if priority == .primary {
                     Rectangle().fill(Theme.accentMark).frame(width: 6, height: 6)
-                        .accessibilityLabel("Priority 1")
+                        .accessibilityHidden(true)
                 }
                 Text(title).font(.mtsHeadline).foregroundStyle(Theme.ink).lineLimit(1)
                 Spacer(minLength: 4)

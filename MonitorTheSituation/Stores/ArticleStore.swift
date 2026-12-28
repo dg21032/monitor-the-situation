@@ -10,6 +10,8 @@ final class ArticleStore {
         var basis: Basis
         var summary: ArticleSummary?
         var preview: String
+        /// Why the model gave no summary, for debugging.
+        var problem: String?
     }
 
     private(set) var entries: [String: Entry] = [:]
@@ -32,7 +34,11 @@ final class ArticleStore {
         var entry = Entry(basis: text.access == .subscribersOnly ? .subscribersOnly : .previewOnly, summary: nil, preview: preview)
         if text.access == .full {
             entry.basis = .article
-            entry.summary = await summarizer.summary(title: item.title, body: text.body)
+            do {
+                entry.summary = try await summarizer.summary(title: item.title, body: text.body)
+            } catch {
+                entry.problem = String(describing: error)
+            }
             if Task.isCancelled { return }
         }
         entries[item.id] = entry
