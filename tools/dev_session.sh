@@ -30,15 +30,18 @@ while :; do
     # The simulator starts after the first build, because both together starve this small Mac.
     [ -z "$booted" ] && { xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" -b > /dev/null; booted=1; echo "SIMULATOR UP $(( $(date +%s) - now ))s" >> "$out/result.txt"; }
     xcodebuild test-without-building -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -derivedDataPath build \
-      -destination "id=$D" -only-testing:MonitorTheSituationTests CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|Executed|FAILED|SUCCEEDED" | sort -u | head -60 >> "$out/result.txt"
+      -destination "id=$D" -only-testing:MonitorTheSituationTests CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|Executed [0-9]+ tests, with [1-9]|FAILED|SUCCEEDED" | sort -u | head -60 >> "$out/result.txt"
     echo "TESTS DONE $(( $(date +%s) - now ))s" >> "$out/result.txt"
     publish "Tested ${sha::7}"
     xcrun simctl install "$D" build/Build/Products/Debug-iphonesimulator/MonitorTheSituation.app
+    # simctl cannot picture a folding phone, so this uses the same reviewed version of hinge as screenshots.yml.
+    hinge=$RUNNER_TEMP/hinge
+    [ -d "$hinge" ] || { git clone -q https://github.com/artemnovichkov/hinge "$hinge" && git -C "$hinge" checkout -q 8dd901d7042e2235d94ec0476f027571147d4c10; }
     # Each line: name, seconds to wait, launch arguments.
     while read -r name wait args; do
       [ -z "$name" ] && continue
       xcrun simctl launch --terminate-running-process "$D" $APP -skipIntro YES $args < /dev/null > /dev/null
-      sleep "$wait"; xcrun simctl io "$D" screenshot "$out/shots/$name.png" < /dev/null > /dev/null 2>&1
+      sleep "$wait"; HINGE_DEVICE=$D "$hinge/bin/hinge" screenshot "$out/shots/$name.png" < /dev/null >> "$out/shots.txt" 2>&1
     done < tools/dev_shots.txt
     echo "ALL DONE $(( $(date +%s) - now ))s" >> "$out/result.txt"
   else
