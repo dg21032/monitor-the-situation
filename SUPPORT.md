@@ -22,4 +22,10 @@
 
 **Why are there no stock prices?** They need your own free key from [finnhub.io](https://finnhub.io). Add it in Settings. Treasury yields and exchange rates work without one.
 
+**How do I cancel Awareness Pro?** Open Settings > Manage subscription in the app, or go to your Apple account settings. Cancel at least a day before it renews. You keep the boards and alerts you made.
+
+**I paid, but Pro isn't on.** Open Settings > See Awareness Pro and tap Restore purchases. Use the same Apple account you bought it with.
+
+**I want a refund.** Apple handles refunds at [reportaproblem.apple.com](https://reportaproblem.apple.com).
+
 [Privacy policy](PRIVACY.md)

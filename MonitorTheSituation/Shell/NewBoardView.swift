@@ -5,12 +5,18 @@ struct NewBoardView: View {
     @Environment(ShellState.self) private var shell
     @Environment(\.dismiss) private var dismiss
     @State private var topic = ""
+    @State private var wanted: ProFeature?
 
     private var trimmedTopic: String { topic.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         NavigationStack {
             Form {
+                if !ProStore.shared.isPro {
+                    Text("\(boards.boards.count) of \(Plan.freeBoards) free boards used.")
+                        .font(.mtsBody)
+                        .foregroundStyle(Theme.muted)
+                }
                 Section {
                     TextField("Topic, for example Red Sea shipping", text: $topic)
                         .submitLabel(.done)
@@ -40,6 +46,7 @@ struct NewBoardView: View {
                     Button("Cancel") { dismiss() }
                 }
             }
+            .proSheet($wanted)
         }
     }
 
@@ -48,12 +55,16 @@ struct NewBoardView: View {
         add(BoardTemplates.evolving(name: trimmedTopic, query: trimmedTopic))
     }
 
+    private var hasRoom: Bool { ProStore.shared.plan.canAddBoard(having: boards.boards.count) }
+
     private func add(_ board: Board) {
+        guard hasRoom else { wanted = .boards; return }
         boards.add(board)
         dismiss()
     }
 
     private func addEmpty() {
+        guard hasRoom else { wanted = .boards; return }
         let board = Board(name: "New board", code: "NEW", symbol: "square.grid.2x2", kind: .standing, modules: [])
         boards.add(board)
         // Swaps this sheet for the editor.

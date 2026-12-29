@@ -127,6 +127,7 @@ struct BoardChrome: ViewModifier {
                 switch await alerts.tapNotify(condition) {
                 case .explain: isExplaining = true
                 case .off: isOff = true
+                case .pro: shell.sheet = .pro(.alerts)
                 case nil: break
                 }
             }

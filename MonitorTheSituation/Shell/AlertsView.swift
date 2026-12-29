@@ -254,6 +254,7 @@ private struct AlertHitRow: View {
 private struct AlertRulesSection: View {
     @Environment(AlertStore.self) private var alerts
     @Environment(BoardStore.self) private var boards
+    @State private var wanted: ProFeature?
     let turnedOn: @MainActor () -> Void
 
     var body: some View {
@@ -271,7 +272,7 @@ private struct AlertRulesSection: View {
                 for id in ids { alerts.delete(id) }
             }
         } header: {
-            Text("Your alerts")
+            Text("Your alerts").proSheet($wanted)
         } footer: {
             if !alerts.rules.isEmpty { Text("Swipe to remove one.") }
         }
@@ -289,6 +290,7 @@ private struct AlertRulesSection: View {
 
     private func isOn(_ rule: AlertRule) -> Binding<Bool> {
         Binding(get: { rule.isOn }, set: { (value: Bool) in
+            if value, !alerts.hasRoom { wanted = .alerts; return }
             var next = rule
             next.isOn = value
             alerts.update(next)
@@ -303,6 +305,7 @@ private struct AlertFormView: View {
     @Environment(FeedStore.self) private var feed
     @Environment(\.dismiss) private var dismiss
     @State private var draft = AlertDraft()
+    @State private var wanted: ProFeature?
     let added: @MainActor () -> Void
 
     var body: some View {
@@ -320,6 +323,7 @@ private struct AlertFormView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.background)
         .navigationTitle("Add alert")
+        .proSheet($wanted)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -418,6 +422,7 @@ private struct AlertFormView: View {
 
     private func add() {
         guard let condition = draft.condition else { return }
+        guard alerts.hasRoom else { wanted = .alerts; return }
         alerts.add(AlertRule(condition: condition))
         dismiss()
         added()

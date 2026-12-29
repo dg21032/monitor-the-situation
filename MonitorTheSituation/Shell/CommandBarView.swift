@@ -255,6 +255,10 @@ struct CommandBarView: View {
         case .addModule(let kind):
             addModule(kind)
         case .follow(let topic):
+            guard ProStore.shared.plan.canAddBoard(having: boards.boards.count) else {
+                shell.sheet = .pro(.boards)
+                return
+            }
             boards.isFocused = false
             shell.detail = nil
             boards.add(BoardTemplates.evolving(name: topic, query: topic))

@@ -39,4 +39,14 @@ GOOD TO KNOW
 • Ship and plane positions come from volunteer receivers, so gaps are normal. Don't use them for navigation or safety
 • Company data and some release dates need a contact email, which the app sends only to the agencies that ask for it
 
+AWARENESS PRO
+Following topics, the Brief, the maps, hazards, article pages and notes are free. The free plan has 5 boards and 3 alerts. Pro adds:
+• As many boards and alerts as you want
+• Medium and large widgets
+• Full company statements, and Compare for up to five symbols
+• Every palette, any accent color and more number styles
+
+Pro is a monthly or yearly subscription, and new subscribers can try it free for 7 days. It's charged to your Apple account and renews by itself unless you cancel at least a day before it renews. Manage or cancel it in your Apple account settings.
+
+Terms of use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Privacy policy: https://github.com/dg21032/monitor-the-situation/blob/main/PRIVACY.md

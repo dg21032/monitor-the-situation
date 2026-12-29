@@ -54,6 +54,8 @@ struct WidgetBook: Codable, Equatable, Sendable {
     var light = Paint()
     /// "dark", "light" or "system", as chosen in the app.
     var appearance = "dark"
+    /// Medium and large widgets are part of Pro. Nil in a book saved before Pro existed.
+    var hasPro: Bool?
 
     func board(_ id: UUID?) -> Entry? { boards.first { $0.id == id } ?? boards.first }
 

@@ -72,6 +72,7 @@ struct MonitorTheSituationApp: App {
         _articles = State(initialValue: articles)
         _traffic = State(initialValue: traffic)
         UNUserNotificationCenter.current().delegate = notifications
+        ProStore.shared.start()
     }
 
     var body: some Scene {
@@ -87,6 +88,9 @@ struct MonitorTheSituationApp: App {
                 .environment(articles)
                 .preferredColorScheme(colorScheme)
                 .tint(Theme.ink)
+        }
+        .onChange(of: ProStore.shared.isPro) { (_: Bool, _: Bool) in
+            widgets.write(boards: boards.boards, feed: feed, traffic: traffic)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {

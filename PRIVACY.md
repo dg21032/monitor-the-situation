@@ -28,9 +28,13 @@ These services have their own privacy policies.
 
 Alerts are created on your iPhone. Widgets show headlines, prices and ship counts from your boards, also on the Lock Screen if you add one there. They never show holdings or notes. If you add a release date to your calendar, Apple's own form saves it, and the app can't read your calendar.
 
+## Awareness Pro
+
+Apple sells and renews the subscription. The app asks Apple whether you have it, and keeps only that answer on your iPhone. The developer never gets your name or payment details. Apple gives the developer sales reports without names.
+
 ## Deleting your data
 
-Deleting the app deletes what it saved, except any key you added, which iOS may keep. Use "Remove saved key" in Settings first to delete it.
+Deleting the app deletes what it saved, except any key you added, which iOS may keep. It doesn't cancel a subscription, so do that in your Apple account settings. Use "Remove saved key" in Settings first to delete it.
 
 ## Children
 

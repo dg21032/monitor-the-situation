@@ -4,11 +4,17 @@ import UIKit
 /// What to show after a rule is turned on without notification permission.
 enum NotificationPrompt {
     case explain, off
+    /// All free alerts are in use.
+    case pro
 }
 
 extension AlertStore {
+    /// False when one more alert that's on needs Pro.
+    var hasRoom: Bool { ProStore.shared.plan.canTurnOnAlert(having: rules.filter(\.isOn).count) }
+
     /// Turns the rule on or off, then says what the person still needs to hear about permission.
     func tapNotify(_ condition: AlertRule.Condition) async -> NotificationPrompt? {
+        if !isNotifying(condition), !hasRoom { return .pro }
         guard toggleNotifying(condition) else { return nil }
         await refreshPermission()
         switch permission {
@@ -61,6 +67,7 @@ struct NotifyButton: View {
     @Environment(AlertStore.self) private var alerts
     @State private var isExplaining = false
     @State private var isOff = false
+    @State private var wanted: ProFeature?
 
     var body: some View {
         let isOn = alerts.isNotifying(condition)
@@ -69,6 +76,7 @@ struct NotifyButton: View {
                 switch await alerts.tapNotify(condition) {
                 case .explain: isExplaining = true
                 case .off: isOff = true
+                case .pro: wanted = .alerts
                 case nil: break
                 }
             }
@@ -80,5 +88,6 @@ struct NotifyButton: View {
         .accessibilityHint(isOn ? "Stops these notifications" : "Turns on notifications")
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .notificationPrompts(isExplaining: $isExplaining, isOff: $isOff)
+        .proSheet($wanted)
     }
 }

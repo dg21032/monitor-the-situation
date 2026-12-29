@@ -29,6 +29,8 @@ take $P 5-article -board STR -article YES
 take $P 6-rates -board MKT -module world
 take $P 7-hazards -board NAT -module hazards
 take $P 8-theme -board MKT -theme dune
+# For Apple's review of the subscription, not for the store page.
+take pro pro -sheet pro -free YES; mkdir -p "$to/../shots"; mv "$to/pro/pro.jpg" "$to/../shots/pro.jpg"; rmdir "$to/pro"
 xcrun simctl shutdown "$id"
 start "iPhone Duo"; P=APP_IPHONE_DUO
 take $P 1-closed-ships -board STR -module traffic

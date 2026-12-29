@@ -38,15 +38,18 @@ struct BoardTimelineEntry: TimelineEntry {
     let date: Date
     let board: WidgetBook.Entry?
     let book: WidgetBook
+    var isSample = false
 }
 
 struct BoardProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> BoardTimelineEntry {
-        BoardTimelineEntry(date: .now, board: WidgetBook.sample.boards.first, book: .sample)
+        BoardTimelineEntry(date: .now, board: WidgetBook.sample.boards.first, book: .sample, isSample: true)
     }
 
     func snapshot(for configuration: ChooseBoardIntent, in context: Context) async -> BoardTimelineEntry {
-        entry(configuration, fallback: context.isPreview)
+        var shown = entry(configuration, fallback: context.isPreview)
+        shown.isSample = context.isPreview
+        return shown
     }
 
     /// The app asks for a reload whenever a board changes, so there is only one entry.
@@ -75,9 +78,22 @@ private struct BoardWidgetBody: View {
         }
     }
 
+    /// The samples that iOS shows while someone picks a widget have every size.
+    private var needsPro: Bool {
+        (family == .systemMedium || family == .systemLarge) && !entry.isSample && entry.board != nil && entry.book.hasPro != true
+    }
+
+    @ViewBuilder private var content: some View {
+        if needsPro {
+            BoardWidgetView.proNote(paint)
+        } else {
+            BoardWidgetView(entry: entry.board, paint: paint, family: family)
+        }
+    }
+
     var body: some View {
-        BoardWidgetView(entry: entry.board, paint: paint, family: family)
-            .widgetURL(entry.board?.url)
+        content
+            .widgetURL(needsPro ? URL(string: "mts://pro") : entry.board?.url)
             .containerBackground(for: .widget) {
                 let hex = paint.background
                 Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)

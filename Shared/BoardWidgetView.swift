@@ -36,6 +36,18 @@ struct BoardWidgetView: View {
         }
     }
 
+    /// In place of a medium or large widget on the free plan.
+    static func proNote(_ paint: WidgetBook.Paint) -> some View {
+        func color(_ hex: UInt32) -> Color {
+            Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+        }
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Part of Awareness Pro").font(.headline).foregroundStyle(color(paint.ink))
+            Text("Tap to see it, or pick the small widget, which is free.").font(.subheadline).foregroundStyle(color(paint.muted))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
     private func color(_ hex: UInt32) -> Color {
         Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }

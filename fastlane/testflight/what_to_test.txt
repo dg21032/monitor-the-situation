@@ -2,6 +2,7 @@
 • Tap a story and read its summary, then open the original
 • Make a board for something you follow, then turn on "Notify me about this board" in its menu
 • Add a board widget to your Home Screen and Lock Screen
+• Open Settings, then See Awareness Pro. Purchases are free in TestFlight
 • Try a theme, and fold or unfold an iPhone Duo while a tile is open
 
 Tell us about anything confusing, any summary that seems wrong, and any tile that stays empty.

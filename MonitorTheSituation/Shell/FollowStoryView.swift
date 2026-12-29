@@ -12,6 +12,7 @@ struct FollowStoryView: View {
     @State private var search = ""
     @State private var subject = ""
     @State private var isFilled = false
+    @State private var wanted: ProFeature?
 
     init(boardID: UUID, storyID: String) {
         self.boardID = boardID
@@ -35,6 +36,7 @@ struct FollowStoryView: View {
             .scrollContentBackground(.hidden)
             .background(Theme.background)
             .navigationTitle("Follow this story")
+            .proSheet($wanted)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -101,6 +103,7 @@ struct FollowStoryView: View {
 
     private func create() {
         guard canCreate else { return }
+        guard ProStore.shared.plan.canAddBoard(having: boards.boards.count) else { wanted = .boards; return }
         let day = Date.now.formatted(.dateTime.day().month(.abbreviated))
         let source = boards.board(boardID)?.name ?? "another board"
         let query = StoryQuery(search: trimmed(search), subject: trimmed(subject))

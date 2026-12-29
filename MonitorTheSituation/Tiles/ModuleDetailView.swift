@@ -58,7 +58,12 @@ struct ModuleDetailView: View {
         case .watchlist: WatchlistDetail(module: current)
         case .portfolio: PortfolioDetail()
         case .chart: ChartDetail(module: current)
-        case .compare: CompareDetail(module: current)
+        case .compare:
+            if ProStore.shared.isPro {
+                CompareDetail(module: current)
+            } else {
+                ProMessage("Compare shows up to five symbols on one chart.", feature: .research)
+            }
         case .world: WorldDetail(module: current, board: board)
         case .calendar: CalendarDetail(module: current)
         case .feed: FeedDetail(module: current, board: board)
