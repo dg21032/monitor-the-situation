@@ -241,7 +241,22 @@ platform :ios do
 
     # Copies the contact details the owner already gave for TestFlight. They're never printed.
     beta = must.(call.("Get", "v1/apps/#{app}/betaAppReviewDetail"))["data"]["attributes"]
-    contact = %w[contactFirstName contactLastName contactPhone contactEmail].all? { |k| !beta[k].to_s.empty? }
+    fields = %w[contactFirstName contactLastName contactPhone contactEmail]
+    full = ->(details) { fields.all? { |k| !details[k].to_s.empty? } }
+    # Otherwise the ones the owner gave for another app in the same account, which is only read. The owner asked for this.
+    unless full.(beta)
+      must.(call.("Get", "v1/apps?limit=50"))["data"].map { |a| a["id"] }.reject { |other| other == app }.each do |other|
+        found = [call.("Get", "v1/apps/#{other}/betaAppReviewDetail")]
+        _, others = call.("Get", "v1/apps/#{other}/appStoreVersions?limit=5")
+        (others["data"] || []).each { |v| found << call.("Get", "v1/appStoreVersions/#{v['id']}/appStoreReviewDetail") }
+        details = found.filter_map { |_, body| body.is_a?(Hash) && body.dig("data", "attributes") }.find { |d| full.(d) }
+        next unless details
+        beta = beta.merge(details.slice(*fields))
+        UI.message("Review contact: taken from another app in this account")
+        break
+      end
+    end
+    contact = full.(beta)
     review = beta.slice("contactFirstName", "contactLastName", "contactPhone", "contactEmail").merge(notes: text.("testflight/review_notes.txt"), demoAccountRequired: false)
     if !contact
       UI.important("Review contact skipped: the owner still has to fill in TestFlight > Test Information.")
