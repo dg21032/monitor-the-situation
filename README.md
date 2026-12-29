@@ -12,9 +12,11 @@ There are no third-party packages.
 
 ## One Mac for everything
 
-Work happens on `dev`; `main` holds what was released. A push to `dev` starts the `Mac` workflow, which builds, runs the tests, takes pictures and stays for the next push, so only the first push of a session waits for a runner. Results are on the `dev-results` branch. `tools/shots.txt` lists the pictures and `tools/ui_tests.txt` the screen tests to run.
+Work happens on `dev`; `main` holds what was released. One session on one Mac builds, runs the tests, takes pictures and waits for the next push, so only its start waits for a runner. `tools/shots.txt` lists the pictures and `tools/ui_tests.txt` the screen tests to run.
 
-To upload, put `[testflight]` in the commit message. It uploads only if the tests pass. This needs the `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` repository secrets, and the app in App Store Connect with the bundle ID `com.dg21032.monitorthesituation`. The certificate and profile are kept encrypted on the `signing` branch.
+The session is started by hand from the repository that holds the App Store Connect key, with its `monitor-testflight.yml` workflow. Results are on that repository's `monitor-results` branch. `Mac` in this repository does the same once the `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` secrets are added here.
+
+To upload, put `[testflight]` in the commit message. It uploads only if the tests pass.
 
 ## Data sources
 

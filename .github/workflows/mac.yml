@@ -1,8 +1,10 @@
 name: Mac
-# The only workflow. One Mac builds, tests, takes pictures and uploads, then stays for the next push to `dev`.
+# The only workflow here. One Mac builds, tests, takes pictures and uploads, then stays for the next push to `dev`.
 # Put [testflight] in a commit message to upload that commit once its tests pass.
+# By hand only: the same session normally runs from the repository that holds the App Store Connect key,
+# github.com/dg21032/screen-time-app-locker-for-testflight (monitor-testflight.yml).
 on:
-  push: { branches: [dev] }
+  workflow_dispatch:
 permissions: { contents: write } # results go to `dev-results`, encrypted signing files to `signing`
 concurrency: { group: mac, cancel-in-progress: false }
 jobs:
@@ -15,6 +17,7 @@ jobs:
       - run: sudo xcode-select -s /Applications/Xcode_27.2.app
       - id: work
         run: bash tools/mac_session.sh
+        env: { RESULTS_TOKEN: "${{ github.token }}" }
       - if: steps.work.outputs.release == 'true'
         uses: ruby/setup-ruby@v1
         with: { ruby-version: "3.3", bundler-cache: true }
@@ -35,5 +38,6 @@ jobs:
       - if: steps.work.outputs.release == 'true'
         run: bash tools/mac_session.sh
         env:
+          RESULTS_TOKEN: ${{ github.token }}
           UPLOADED_SHA: ${{ steps.work.outputs.sha }}
           UPLOAD: ${{ steps.upload.outcome }}

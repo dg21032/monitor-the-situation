@@ -1,6 +1,6 @@
 #!/bin/bash
 # Follows the `dev` branch on one Mac: build, unit tests, pictures (shots.txt), screen tests (ui_tests.txt), then wait.
-# Results go to the `dev-results` branch. Ends after 20 idle minutes or 2.5 hours, or when a commit asks for an upload.
+# Results go to the branch named by RESULTS_BRANCH, in the repository that runs this. Ends after 20 idle minutes or 2.5 hours, or when a commit asks for an upload.
 APP=com.dg21032.monitorthesituation
 project="-project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -derivedDataPath build"
 fast="ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO"
@@ -10,11 +10,12 @@ idle=$(date +%s); done_sha=$UPLOADED_SHA
 
 out=$RUNNER_TEMP/results; rm -rf "$out"; git init -q "$out"
 git -C "$out" config user.name github-actions; git -C "$out" config user.email github-actions@users.noreply.github.com
-auth=$(git config --get-regexp 'http.*extraheader' | cut -d' ' -f2-)
+branch=${RESULTS_BRANCH:-dev-results}
+auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$RESULTS_TOKEN" | base64 | tr -d '\n')"
 publish() {
   git -C "$out" add -A
   git -C "$out" commit -qm "$1" --allow-empty
-  git -C "$out" -c "http.https://github.com/.extraheader=$auth" push -qf "https://github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/dev-results
+  git -C "$out" -c "http.https://github.com/.extraheader=$auth" push -qf "https://github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/$branch
 }
 note() { echo "$1 $(( $(date +%s) - now ))s" >> "$out/result.txt"; }
 fold() { HINGE_DEVICE=$D "$hinge/bin/hinge" "$@" < /dev/null >> "$out/shots.txt" 2>&1; }
@@ -48,7 +49,7 @@ if [ -n "$UPLOADED_SHA" ]; then
   publish "Upload $UPLOAD"
 else
   # A push made while a session ran also queued this run. Skip it if that session covered it.
-  git fetch -q --depth 1 origin dev-results && [ "$(git show FETCH_HEAD:sha.txt)" = "$GITHUB_SHA" ] \
+  git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$branch" && [ "$(git show FETCH_HEAD:sha.txt)" = "$(git rev-parse HEAD)" ] \
     && git show FETCH_HEAD:result.txt | grep -qE "ALL DONE|BUILD FAILED|UPLOAD" && exit 0
 fi
 
