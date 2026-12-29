@@ -40,7 +40,11 @@ final class FeedStore {
     private var forgotten: Set<UUID> = []
     /// Called after each successful refresh, once its report is filed.
     @ObservationIgnored var onRefresh: (@MainActor (Board) -> Void)?
-    private var volumeLoadedAt: [String: Date] = [:]
+    /// When each query may be asked again. Saved, so a new launch does not ask early.
+    private var volumeDueAt: [String: Date] = [:]
+    private var volumeQueue: Task<Void, Never>?
+    /// GDELT allows one request every 5 seconds.
+    var volumeSpacing: Duration = .seconds(6)
 
     private let feeds: any FeedProviding
     private let market: any QuoteProviding
@@ -65,6 +69,7 @@ final class FeedStore {
         quotes = disk.load("quotes") ?? [:]
         charts = disk.load("charts") ?? [:]
         volumes = disk.load("volumes") ?? [:]
+        volumeDueAt = disk.load("volumeTimes") ?? [:]
     }
 
     // MARK: Reading
@@ -207,7 +212,8 @@ final class FeedStore {
                 collect(try await hazards.hazards(), module, board)
                 outcome = true
             case .volume:
-                outcome = try await loadVolume(module.config.query)
+                queueVolume(module)
+                return nil
             case .calendar, .traffic, .clocks, .notes:
                 break
             }
@@ -225,13 +231,35 @@ final class FeedStore {
         module.config.sourceIDs.contains { library.source($0) != nil }
     }
 
-    /// The source updates every 15 minutes and refuses frequent callers.
-    private func loadVolume(_ query: String) async throws -> Bool? {
-        guard !query.isEmpty else { return nil }
-        if let last = volumeLoadedAt[query], Date.now.timeIntervalSince(last) < 900 { return nil }
-        volumes[query] = try await coverage.volume(for: query)
-        volumeLoadedAt[query] = .now
-        return true
+    /// Asks one query at a time, apart from the board's refresh, because the source refuses frequent callers.
+    private func queueVolume(_ module: Module) {
+        let query = module.config.query
+        guard !query.isEmpty else { return }
+        if let due = volumeDueAt[query], due > .now { return }
+        // The source updates every 15 minutes. Booked now so another board or refresh does not queue it twice.
+        volumeDueAt[query] = Date.now.addingTimeInterval(15 * 60)
+        let previous = volumeQueue
+        volumeQueue = Task {
+            await previous?.value
+            await loadVolume(query, for: module.id)
+            try? await Task.sleep(for: volumeSpacing)
+        }
+    }
+
+    private func loadVolume(_ query: String, for moduleID: UUID) async {
+        do {
+            let points = try await coverage.volume(for: query)
+            volumes[query] = points
+            moduleErrors[moduleID] = nil
+        } catch ServiceError.badStatus(429) {
+            volumeDueAt[query] = Date.now.addingTimeInterval(10 * 60)
+            // An older chart is still worth showing without a warning.
+            moduleErrors[moduleID] = volumes[query] == nil ? "GDELT is busy. Trying again in about 10 minutes." : nil
+        } catch {
+            volumeDueAt[query] = Date.now.addingTimeInterval(2 * 60)
+            moduleErrors[moduleID] = (error as? ServiceError)?.errorDescription ?? "Could not load coverage volume."
+        }
+        saveNumbers()
     }
 
     func loadChart(symbol: String, range: ChartRange) async throws {
@@ -404,6 +432,7 @@ final class FeedStore {
         disk.save(quotes, as: "quotes")
         disk.save(charts, as: "charts")
         disk.save(volumes, as: "volumes")
+        disk.save(volumeDueAt, as: "volumeTimes")
     }
 
     private func persist(_ boardID: UUID) {

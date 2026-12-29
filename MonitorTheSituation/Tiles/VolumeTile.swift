@@ -85,9 +85,8 @@ struct VolumeTile: View {
         } else if module.config.query.isEmpty {
             TileMessage(text: "Add a search query in the module settings.")
         } else {
-            TileMessage(text: TileText.empty(isLoading: feed.refreshing.contains(board.id),
-                                             error: feed.moduleErrors[module.id],
-                                             fallback: TileText.waiting))
+            // Requests wait their turn, apart from the board's refresh.
+            TileMessage(text: feed.moduleErrors[module.id] ?? "Loading")
         }
     }
 }
