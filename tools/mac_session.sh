@@ -75,17 +75,19 @@ while :; do
     xcrun simctl list devices booted | grep -q "$D" || { xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" -b > /dev/null; note "SIMULATOR UP"; }
     run_tests "$out/result.txt" -only-testing:MonitorTheSituationTests && passed=1
     note "TESTS DONE"; publish "Tested ${sha::7}"
-    pictures; publish "Pictures ${sha::7}"
+    # [quick] is for uploading code that already passed: no pictures and no screen tests.
+    quick=$(git log -1 --format=%B | grep -F "[quick]")
+    [ -n "$quick" ] || pictures; publish "Pictures ${sha::7}"
     if git log -1 --format=%B | grep -qE "\[store\]|\[appstore\]"; then
       # The store edition is compiled apart, so it is built here too before it can be uploaded.
       xcodebuild build -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -derivedDataPath build-store \
         -destination 'generic/platform=iOS Simulator' $fast EDITION_FLAGS=STORE_EDITION > build.log 2>&1 && note "STORE BUILD OK" \
         || { passed=""; echo "STORE BUILD FAILED" >> "$out/result.txt"; grep "error:" build.log | sort -u | head -60 >> "$out/result.txt"; }
       publish "Store build ${sha::7}"
-      [ -n "$passed" ] && bash tools/store_shots.sh "$out/store" "$hinge" >> "$out/shots.txt" 2>&1; publish "Store pictures ${sha::7}"
+      [ -n "$passed" ] && [ -z "$quick" ] && bash tools/store_shots.sh "$out/store" "$hinge" >> "$out/shots.txt" 2>&1; publish "Store pictures ${sha::7}"
     fi
     only=$(sed '/^$/d; s/^/-only-testing:MonitorTheSituationUITests\//' tools/ui_tests.txt)
-    [ -n "$only" ] && { run_tests "$out/ui.txt" $only || passed=""; }
+    [ -n "$only" ] && [ -z "$quick" ] && { run_tests "$out/ui.txt" $only || passed=""; }
     note "ALL DONE"
   else
     { echo "BUILD FAILED"; grep "error:" build.log | sort -u | head -80; } > "$out/result.txt"
