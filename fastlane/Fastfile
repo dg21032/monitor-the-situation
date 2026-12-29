@@ -44,7 +44,7 @@ platform :ios do
       project: "MonitorTheSituation.xcodeproj",
       scheme: "MonitorTheSituation",
       export_method: "app-store",
-      xcargs: "DEVELOPMENT_TEAM=#{ENV['TEAM_ID']} CURRENT_PROJECT_VERSION=#{ENV.fetch('GITHUB_RUN_NUMBER')}"
+      xcargs: "DEVELOPMENT_TEAM=#{ENV['TEAM_ID']} CURRENT_PROJECT_VERSION=#{ENV['BUILD_NUMBER'] || ENV.fetch('GITHUB_RUN_NUMBER')}"
     )
     upload_to_testflight(skip_waiting_for_build_processing: true)
   end

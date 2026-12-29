@@ -4,7 +4,7 @@
 
 X is faster. Apple News is broader. A brokerage app is where the money is. None of them remembers what you already know. This app does something else: it keeps a file on each situation, tells you what changed since you last looked, and tells you when nothing did. So the next work is memory and comparison, not more tiles. Today a busy board keeps only 40 reports, about two hours at a 3 minute refresh, and each report compares itself only with the one before. That is the gap to close first.
 
-Size: S is under 250 lines, M is 250 to 600, L is more. **NEXT** marks the next build, specified in `NEXT_BUILD.md`.
+Size: S is under 250 lines, M is 250 to 600, L is more.
 
 ## Ranked features
 
