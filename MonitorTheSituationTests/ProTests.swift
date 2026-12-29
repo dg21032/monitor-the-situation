@@ -49,7 +49,8 @@ final class ProTests: XCTestCase {
             if store.offers.isEmpty { try await Task.sleep(for: .seconds(1)) }
         }
         let direct = try await Product.products(for: [ProStore.monthlyID])
-        XCTAssertEqual(direct.count, 1, "Storefront \(await Storefront.current?.countryCode ?? "none")")
+        let country = await Storefront.current?.countryCode ?? "none"
+        XCTAssertEqual(direct.count, 1, "Storefront \(country)")
         XCTAssertEqual(store.offers.map(\.id), [ProStore.yearlyID, ProStore.monthlyID])
         XCTAssertEqual(store.offers.first?.trialDays, 7)
         XCTAssertEqual(store.offers.first?.saving, 33)
