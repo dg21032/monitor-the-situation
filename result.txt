@@ -2,3 +2,4 @@ BUILD OK 5s
 ** TEST EXECUTE SUCCEEDED **
 2026-12-29 02:53:00.068806+0000 MonitorTheSituation[12976:483603] [Metadata] Failed to refresh AppShortcut parameters with error: Error Domain=LNMetadataProviderErrorDomain Code=9004 "No app shortcuts provider mangled type name in bundle: com.dg21032.monitorthesituation" UserInfo={NSLocalizedDescription=No app shortcuts provider mangled type name in bundle: com.dg21032.monitorthesituation}
 TESTS DONE 26s
+ALL DONE 221s
