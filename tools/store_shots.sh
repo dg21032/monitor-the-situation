@@ -1,6 +1,7 @@
 #!/bin/bash
 # App Store pictures with sample data, in $1/<display type>/. Run by mac_session.sh for commits marked [store].
 to=$1; hinge=$2; APP=com.dg21032.monitorthesituation
+mkdir -p "$to"
 start() {
   id=$(xcrun simctl list devices available | grep -E "^ *$1 \(" | tail -1 | grep -oE '[0-9A-F-]{36}')
   xcrun simctl list devices booted | grep -q "$id" || { xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b > /dev/null; }
