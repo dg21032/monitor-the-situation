@@ -35,6 +35,15 @@ private struct FakeVolume: VolumeProviding {
     func volume(for query: String) async throws -> [VolumePoint] { [] }
 }
 
+/// Called on one task at a time.
+private final class CountingVolume: VolumeProviding, @unchecked Sendable {
+    var count = 0
+    func volume(for query: String) async throws -> [VolumePoint] {
+        count += 1
+        throw ServiceError.badStatus(429)
+    }
+}
+
 private struct PlainWriter: SitRepWriting {
     func rewrite(_ report: SitRep, items: [SignalItem], previous: SitRep?) async -> SitRep { report }
 }
@@ -66,6 +75,32 @@ final class FeedStoreTests: XCTestCase {
     }
 
     private var hazardModule: Module { Module(title: "Hazards", kind: .hazards) }
+
+    func testRefusedCoverageIsNotAskedAgainSoon() async {
+        let coverage = CountingVolume()
+        let disk = makeDisk()
+        let module = Module(title: "Volume", kind: .volume, config: ModuleConfig(query: "wildfire"))
+        for _ in 0..<2 {
+            // The second store stands for a new launch.
+            let store = FeedStore(feeds: feeds, market: FakeMarket(), hazards: FailingHazards(), coverage: coverage,
+                                  analyzer: RulesAnalyzer(), writer: PlainWriter(), library: LibraryStore(store: disk), disk: disk)
+            store.volumeSpacing = .zero
+            await store.refresh(board([module]))
+            await store.refresh(board([module]))
+            for _ in 0..<50 where coverage.count == 0 { try? await Task.sleep(for: .milliseconds(20)) }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertEqual(coverage.count, 1)
+
+        let other = Module(title: "Volume", kind: .volume, config: ModuleConfig(query: "flood"))
+        let store = FeedStore(feeds: feeds, market: FakeMarket(), hazards: FailingHazards(), coverage: coverage,
+                              analyzer: RulesAnalyzer(), writer: PlainWriter(), library: LibraryStore(store: makeDisk()), disk: makeDisk())
+        store.volumeSpacing = .zero
+        await store.refresh(board([module, other]))
+        for _ in 0..<50 where store.moduleErrors.count < 2 { try? await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(store.moduleErrors.count, 2)
+        XCTAssertEqual(coverage.count, 2, "One refusal holds back the second query")
+    }
 
     func testAllLoadsFailingLeavesNoRefreshDate() async {
         let store = makeStore(makeDisk())

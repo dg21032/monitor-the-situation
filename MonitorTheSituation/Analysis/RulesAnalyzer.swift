@@ -233,8 +233,7 @@ struct RulesAnalyzer: SitRepAnalyzing {
         }
         if input.previous == nil {
             let only = first.sourceNames.count == 1 ? " (\(first.sourceNames[0]) only)" : ""
-            let total = developments.count == 1 ? "1 story" : "\(developments.count) top stories"
-            return "Baseline: \(total) on file, led by \(Self.quoted(first.title))\(only)."
+            return "Top story: \(Self.quoted(first.title))\(only)."
         }
         let lead = developments.first(where: { $0.status == .escalating })
             ?? developments.first(where: { $0.status == .new })

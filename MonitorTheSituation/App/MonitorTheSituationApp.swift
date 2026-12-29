@@ -18,11 +18,29 @@ struct MonitorTheSituationApp: App {
     private let notifications = NotificationRouter()
 
     init() {
+        var feeds: any FeedProviding = FeedClient()
+        var market: any QuoteProviding = MarketClient()
+        var hazards: any HazardProviding = HazardClient()
+        var coverage: any VolumeProviding = VolumeClient()
+        var calendar: any CalendarProviding = CalendarClient()
+        var articles = ArticleStore(client: ArticleClient(), summarizer: ArticleSummarizer())
+        var traffic = TrafficStore(aircraft: AircraftClient(), vessels: VesselClient(), transits: TransitClient())
+        #if DEBUG
+        if SampleData.isOn {
+            SampleData.prepare(.shared)
+            feeds = SampleFeeds()
+            market = SampleMarket()
+            hazards = SampleHazards()
+            coverage = SampleVolume()
+            calendar = SampleCalendar()
+            articles = ArticleStore(client: SampleArticles(), summarizer: SampleArticles())
+            traffic = TrafficStore(aircraft: SampleTraffic(), vessels: SampleTraffic(), transits: SampleTraffic())
+        }
+        #endif
         let library = LibraryStore()
         let boards = BoardStore()
-        let feed = FeedStore(feeds: FeedClient(), market: MarketClient(), hazards: HazardClient(),
-                             coverage: VolumeClient(), analyzer: RulesAnalyzer(), writer: ModelWriter(),
-                             library: library)
+        let feed = FeedStore(feeds: feeds, market: market, hazards: hazards, coverage: coverage,
+                             analyzer: RulesAnalyzer(), writer: ModelWriter(), library: library)
         let alerts = AlertStore()
         // Wired here, not in a view: a background launch may never show one.
         feed.onRefresh = { [weak feed] (board: Board) in
@@ -36,10 +54,10 @@ struct MonitorTheSituationApp: App {
         _boards = State(initialValue: boards)
         _feed = State(initialValue: feed)
         _visits = State(initialValue: VisitStore())
-        _desk = State(initialValue: DeskStore(company: CompanyClient(), searcher: SymbolSearchClient(), calendar: CalendarClient()))
+        _desk = State(initialValue: DeskStore(company: CompanyClient(), searcher: SymbolSearchClient(), calendar: calendar))
         _alerts = State(initialValue: alerts)
-        _articles = State(initialValue: ArticleStore(client: ArticleClient(), summarizer: ArticleSummarizer()))
-        _traffic = State(initialValue: TrafficStore(aircraft: AircraftClient(), vessels: VesselClient(), transits: TransitClient()))
+        _articles = State(initialValue: articles)
+        _traffic = State(initialValue: traffic)
         UNUserNotificationCenter.current().delegate = notifications
     }
 

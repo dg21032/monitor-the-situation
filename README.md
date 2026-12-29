@@ -10,17 +10,13 @@ A modular monitoring terminal for iPhone and iPhone Duo. Boards hold modules (pr
 
 There are no third-party packages. 
 
-## CI and TestFlight
+## One Mac for everything
 
-`CI` builds and tests on an `xcode-27` runner for every push to `main` and every pull request. `Screenshots` runs the app with live data on an iPhone Duo simulator and saves pictures to the `screenshots` branch; run it by hand or push a `shots` branch. Both are skipped while the repository is private.
+Work happens on `dev`; `main` holds what was released. One session on one Mac builds, runs the tests, takes pictures and waits for the next push, so only its start waits for a runner. `tools/shots.txt` lists the pictures and `tools/ui_tests.txt` the screen tests to run.
 
-`TestFlight` runs by hand or when the `testflight` branch is pushed. It registers the app ID, signs, builds and uploads. One-time setup:
+The session is started by hand from the repository that holds the App Store Connect key, with its `monitor-testflight.yml` workflow. Results are on that repository's `monitor-results` branch. `Mac` in this repository does the same once the `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` secrets are added here.
 
-1. Add the `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` repository secrets.
-2. Run it once. It registers `com.dg21032.monitorthesituation`, then stops if the app doesn't exist yet.
-3. Create the app in App Store Connect with that bundle ID, then run it again.
-
-The certificate and profile are kept encrypted on the `signing` branch.
+To upload, put `[testflight]` in the commit message. It uploads only if the tests pass.
 
 ## Data sources
 
