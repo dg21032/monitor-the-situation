@@ -42,7 +42,7 @@ pictures() {
 run_tests() { # destination file, then -only-testing arguments
   local file=$1; shift
   xcodebuild test-without-building $project -destination "id=$D" "$@" CODE_SIGNING_ALLOWED=NO 2>&1 \
-    | grep -E " error: |Executed [0-9]+ tests|TEST EXECUTE" | sort -u | grep -v "with 0 failures" | head -80 >> "$file"
+    | grep -E " error: |Test skipped|Executed [0-9]+ tests|TEST EXECUTE" | sort -u | grep -v "with 0 failures" | head -80 >> "$file"
   grep -q "TEST EXECUTE SUCCEEDED" "$file"
 }
 
