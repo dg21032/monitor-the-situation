@@ -1,3 +1,4 @@
+import StoreKit
 import StoreKitTest
 import XCTest
 @testable import MonitorTheSituation
@@ -42,7 +43,13 @@ final class ProTests: XCTestCase {
         await store.refresh()
         XCTAssertFalse(store.isPro)
 
-        await store.loadOffers()
+        // The test store can need a moment before it knows its products.
+        for _ in 0..<10 where store.offers.isEmpty {
+            await store.loadOffers()
+            if store.offers.isEmpty { try await Task.sleep(for: .seconds(1)) }
+        }
+        let direct = try await Product.products(for: [ProStore.monthlyID])
+        XCTAssertEqual(direct.count, 1, "Storefront \(await Storefront.current?.countryCode ?? "none")")
         XCTAssertEqual(store.offers.map(\.id), [ProStore.yearlyID, ProStore.monthlyID])
         XCTAssertEqual(store.offers.first?.trialDays, 7)
         XCTAssertEqual(store.offers.first?.saving, 33)
@@ -57,23 +64,26 @@ final class ProTests: XCTestCase {
         session.clearTransactions()
     }
 
-    private static func product(_ id: String, name: String, price: String, period: String) -> String {
+    private static func product(_ id: String, name: String, code: String, price: String, period: String) -> String {
         """
         {"adHocOffers": [], "codeOffers": [], "displayPrice": "\(price)", "familyShareable": false, "groupNumber": 1,
-         "internalID": "\(name)", "introductoryOffer": {"internalID": "\(name)T", "paymentMode": "free", "subscriptionPeriod": "P1W"},
+         "internalID": "\(code)", "introductoryOffer": {"displayPrice": "0.0", "internalID": "\(code.reversed().map(String.init).joined())",
+         "numberOfPeriods": 1, "paymentMode": "free", "subscriptionPeriod": "P1W"},
          "localizations": [{"description": "Pro", "displayName": "\(name)", "locale": "en_US"}],
          "productID": "\(id)", "recurringSubscriptionPeriod": "\(period)", "referenceName": "\(name)",
-         "subscriptionGroupID": "PROGROUP", "type": "RecurringSubscription"}
+         "subscriptionGroupID": "3A5B7C9D", "type": "RecurringSubscription", "winbackOffers": []}
         """
     }
 
     private static var products: String {
         """
-        {"identifier": "PROTEST1", "nonRenewingSubscriptions": [], "products": [], "settings": {},
-         "subscriptionGroups": [{"id": "PROGROUP", "localizations": [], "name": "Awareness Pro", "subscriptions": [
-         \(product(ProStore.monthlyID, name: "Monthly", price: "4.99", period: "P1M")),
-         \(product(ProStore.yearlyID, name: "Yearly", price: "39.99", period: "P1Y"))]}],
-         "version": {"major": 3, "minor": 0}}
+        {"appPolicies": {"eula": "", "policies": [{"locale": "en_US", "policyText": "", "policyURL": ""}]},
+         "identifier": "7E1F2A3B", "nonRenewingSubscriptions": [], "products": [],
+         "settings": {"_failTransactionsEnabled": false, "_locale": "en_US", "_storefront": "USA", "_storeKitErrors": []},
+         "subscriptionGroups": [{"id": "3A5B7C9D", "localizations": [], "name": "Awareness Pro", "subscriptions": [
+         \(product(ProStore.monthlyID, name: "Monthly", code: "4D5E6F70", price: "4.99", period: "P1M")),
+         \(product(ProStore.yearlyID, name: "Yearly", code: "8A9BACBD", price: "39.99", period: "P1Y"))]}],
+         "version": {"major": 4, "minor": 0}}
         """
     }
 }
