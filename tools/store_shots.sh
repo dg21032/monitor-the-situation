@@ -9,7 +9,7 @@ start() {
 }
 take() { # display type, name, launch arguments
   local kind=$1 name=$2; shift 2; mkdir -p "$to/$kind"
-  xcrun simctl launch --terminate-running-process "$id" $APP -sample YES -skipIntro YES "$@" > /dev/null; sleep 14
+  xcrun simctl launch --terminate-running-process "$id" $APP -sample YES -skipIntro YES -theme matte -appearance dark "$@" > /dev/null; sleep 14
   if [ "$kind" = APP_IPHONE_DUO ]; then HINGE_DEVICE=$id "$hinge/bin/hinge" screenshot /tmp/shot.png; else xcrun simctl io "$id" screenshot /tmp/shot.png; fi > /dev/null 2>&1
   # Apple refuses see-through pictures.
   sips -s format jpeg -s formatOptions 95 /tmp/shot.png --out "$to/$kind/$name.jpg" > /dev/null

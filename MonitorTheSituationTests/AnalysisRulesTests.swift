@@ -41,7 +41,7 @@ final class AnalysisRulesTests: XCTestCase {
         let report = firstReport()
         XCTAssertEqual(report.developments.count, 3)
         XCTAssertTrue(report.developments.allSatisfy { $0.status == .new })
-        XCTAssertTrue(report.headline.hasPrefix("Leading "))
+        XCTAssertTrue(report.headline.hasPrefix("Top story:"))
         XCTAssertEqual(report.sourceCount, 3)
     }
 

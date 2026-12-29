@@ -88,6 +88,7 @@ while :; do
   publish "Finished ${sha::7}"
   done_sha=$sha; idle=$(date +%s)
   if [ -n "$passed" ] && git log -1 --format=%B | grep -q "\[testflight\]"; then
+    xcrun simctl shutdown all # a running simulator starves the upload's build
     { echo "release=true"; echo "sha=$sha"; } >> "$GITHUB_OUTPUT"; exit 0
   fi
 done

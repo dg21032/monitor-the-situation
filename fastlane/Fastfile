@@ -42,6 +42,7 @@ platform :ios do
       UI.user_error!("Add the #{name} secret in the GitHub repo settings.") if ENV[name].to_s.strip.empty?
     end
     setup_ci
+    ENV["FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT"] ||= "120" # 3 seconds is too short on these Macs
     key = ENV["ASC_KEY_P8"].strip + "\n"
     key_id = ENV["ASC_KEY_ID"].strip
     issuer_id = ENV["ASC_ISSUER_ID"].strip
@@ -233,12 +234,17 @@ platform :ios do
 
     # Copies the contact details the owner already gave for TestFlight. They're never printed.
     beta = must.(call.("Get", "v1/apps/#{app}/betaAppReviewDetail"))["data"]["attributes"]
+    contact = %w[contactFirstName contactLastName contactPhone contactEmail].all? { |k| !beta[k].to_s.empty? }
     review = beta.slice("contactFirstName", "contactLastName", "contactPhone", "contactEmail").merge(notes: text.("testflight/review_notes.txt"), demoAccountRequired: false)
-    code, old = call.("Get", "v1/appStoreVersions/#{version}/appStoreReviewDetail")
-    if code == 200 && old["data"]
-      save.("appStoreReviewDetails", old["data"]["id"], review)
+    if !contact
+      UI.important("Review contact skipped: the owner still has to fill in TestFlight > Test Information.")
     else
-      must.(call.("Post", "v1/appStoreReviewDetails", { data: { type: "appStoreReviewDetails", attributes: review, relationships: { appStoreVersion: link.("appStoreVersions", version) } } }))
+      code, old = call.("Get", "v1/appStoreVersions/#{version}/appStoreReviewDetail")
+      if code == 200 && old["data"]
+        save.("appStoreReviewDetails", old["data"]["id"], review)
+      else
+        must.(call.("Post", "v1/appStoreReviewDetails", { data: { type: "appStoreReviewDetails", attributes: review, relationships: { appStoreVersion: link.("appStoreVersions", version) } } }))
+      end
     end
 
     # Apple answers with an empty schedule when no price was ever picked.
