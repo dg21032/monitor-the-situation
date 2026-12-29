@@ -1,3 +1,4 @@
+require "plist"
 require "base64"
 require "digest"
 
@@ -81,14 +82,26 @@ platform :ios do
     end
     unless without_group.call.empty?
       # Apple's API can't assign an App Group, but Xcode's own signing can. It only has to happen once.
+      # An App Store profile is used, because a development one needs a registered device.
       UI.message("Setting up the App Group with Xcode")
-      match(type: "development", skip_provisioning_profiles: true, app_identifier: id, **storage)
+      root = File.expand_path("..", __dir__)
+      archive = File.join(root, "build-group", "Group.xcarchive")
+      app = File.join(archive, "Products/Applications/MonitorTheSituation.app")
+      options = File.join(root, "build-group", "options.plist")
       key_path = File.join(Dir.tmpdir, "AuthKey_#{key_id}.p8")
       File.write(key_path, key, perm: 0o600)
       begin
-        sh("cd .. && xcodebuild build -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -configuration Debug " \
-           "-destination generic/platform=iOS -derivedDataPath build-group DEVELOPMENT_TEAM=#{ENV['TEAM_ID']} -allowProvisioningUpdates " \
-           "-authenticationKeyPath #{key_path} -authenticationKeyID #{key_id} -authenticationKeyIssuerID #{issuer_id} | grep -E 'error:|warning: .*group|BUILD' | sort -u")
+        sh("cd .. && xcodebuild archive -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -archivePath #{archive} " \
+           "-destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO | grep -E 'error:|ARCHIVE' | sort -u")
+        # Signed for nobody, only to carry the entitlements that the export reads.
+        [File.join(app, "PlugIns/MonitorWidgets.appex"), app].each do |part|
+          sh("codesign --force --sign - --entitlements ../AppGroup.entitlements #{part}")
+        end
+        File.write(options, { "method" => "app-store-connect", "destination" => "export", "signingStyle" => "automatic",
+                              "teamID" => ENV["TEAM_ID"] }.to_plist)
+        sh("xcodebuild -exportArchive -archivePath #{archive} -exportPath #{root}/build-group/out -exportOptionsPlist #{options} " \
+           "-allowProvisioningUpdates -authenticationKeyPath #{key_path} -authenticationKeyID #{key_id} " \
+           "-authenticationKeyIssuerID #{issuer_id} 2>&1 | grep -iE 'error|group|EXPORT' | sort -u")
       rescue StandardError => e
         UI.important("Xcode could not finish: #{e.message}")
       ensure
