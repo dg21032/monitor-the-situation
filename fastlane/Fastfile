@@ -217,7 +217,8 @@ platform :ios do
 
     # The owner releases it by hand, even after approval.
     save.("appStoreVersions", version, { releaseType: "MANUAL", copyright: "#{Time.now.year} #{APP_NAME}" })
-    # Content rights are left to the owner: the app shows other outlets' headlines, and only the owner can say they may.
+    # The owner confirmed on December 29, 2026 that the store edition's third-party content may be shown.
+    save.("apps", app, { contentRightsDeclaration: "USES_THIRD_PARTY_CONTENT" })
     page = must.(call.("Get", "v1/appStoreVersions/#{version}/appStoreVersionLocalizations"))["data"].find { |l| l["attributes"]["locale"] == "en-US" }["id"]
     save.("appStoreVersionLocalizations", page, { description: text.("store/description.txt"), keywords: text.("store/keywords.txt"),
                                                   promotionalText: text.("store/promotional_text.txt"), supportUrl: "#{PAGES}/SUPPORT.md" })
