@@ -1,0 +1,2 @@
+display: LCD
+path: /Users/runner/work/_temp/results/shots/hazards-board.png
