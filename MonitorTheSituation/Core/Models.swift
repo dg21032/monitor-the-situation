@@ -139,6 +139,9 @@ enum ModuleSpan: String, Codable, CaseIterable, Identifiable, Sendable {
 enum ChartRange: String, Codable, CaseIterable, Identifiable, Sendable {
     case day = "1D", week = "1W", month = "1M", year = "1Y", fiveYears = "5Y"
     var id: String { rawValue }
+
+    /// The store edition's prices are daily and go back a year.
+    static let offered: [ChartRange] = Edition.isStore ? [.week, .month, .year] : allCases
 }
 
 /// Flat on purpose: each module kind reads the fields it needs.
@@ -146,7 +149,7 @@ struct ModuleConfig: Codable, Hashable, Sendable {
     var symbols: [String] = []
     var sourceIDs: [String] = []
     var query: String = ""
-    var range: ChartRange = .day
+    var range: ChartRange = Edition.isStore ? .month : .day
     var timeZoneIDs: [String] = []
     var note: String = ""
 }

@@ -88,7 +88,7 @@ struct ChartDetail: View {
     private var rangePicker: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Theme.gap) {
-                ForEach(ChartRange.allCases) { option in
+                ForEach(ChartRange.offered) { option in
                     Button(option.rawValue) { range = option }
                         .buttonStyle(SquareButtonStyle(isOn: option == range))
                         .accessibilityAddTraits(option == range ? .isSelected : [])

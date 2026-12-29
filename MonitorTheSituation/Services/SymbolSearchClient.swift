@@ -1,3 +1,4 @@
+#if !STORE_EDITION
 import Foundation
 
 /// Yahoo's search endpoint. No key needed.
@@ -55,3 +56,4 @@ struct SymbolSearchClient: SymbolSearching {
         var quoteType: String?
     }
 }
+#endif

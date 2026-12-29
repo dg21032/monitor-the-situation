@@ -15,6 +15,23 @@ enum WorldMarkets {
         var id: String { name }
     }
 
+    #if STORE_EDITION
+    /// Daily figures from the US Treasury and the European Central Bank.
+    static let groups: [Group] = [
+        Group(name: "US rates", entries: [
+            Entry(symbol: "^IRX", name: "3-month"), Entry(symbol: "UST2Y", name: "2-year"), Entry(symbol: "^FVX", name: "5-year"),
+            Entry(symbol: "^TNX", name: "10-year"), Entry(symbol: "^TYX", name: "30-year"),
+        ], isYield: true),
+        Group(name: "Dollar", entries: [
+            Entry(symbol: "EURUSD=X", name: "EUR/USD"), Entry(symbol: "GBPUSD=X", name: "GBP/USD"), Entry(symbol: "USDJPY=X", name: "USD/JPY"),
+            Entry(symbol: "USDCNY=X", name: "USD/CNY"), Entry(symbol: "USDCAD=X", name: "USD/CAD"), Entry(symbol: "USDMXN=X", name: "USD/MXN"),
+            Entry(symbol: "USDINR=X", name: "USD/INR"), Entry(symbol: "AUDUSD=X", name: "AUD/USD"),
+        ]),
+        Group(name: "Euro", entries: [
+            Entry(symbol: "EURGBP=X", name: "EUR/GBP"), Entry(symbol: "EURCHF=X", name: "EUR/CHF"), Entry(symbol: "EURJPY=X", name: "EUR/JPY"),
+        ]),
+    ]
+    #else
     static let groups: [Group] = [
         Group(name: "Americas", entries: [
             Entry(symbol: "^GSPC", name: "S&P 500"), Entry(symbol: "^IXIC", name: "Nasdaq"), Entry(symbol: "^DJI", name: "Dow"),
@@ -44,6 +61,11 @@ enum WorldMarkets {
             Entry(symbol: "^VIX", name: "VIX"), Entry(symbol: "BTC-USD", name: "Bitcoin"), Entry(symbol: "ETH-USD", name: "Ether"),
         ]),
     ]
+    #endif
+
+    static func name(_ symbol: String) -> String? {
+        groups.lazy.flatMap(\.entries).first { $0.symbol == symbol }?.name
+    }
 
     static let symbols: [String] = groups.flatMap { group in group.entries.map(\.symbol) }
 }

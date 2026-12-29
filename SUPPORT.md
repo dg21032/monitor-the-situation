@@ -18,6 +18,8 @@
 
 **How do I follow something new?** Tap + next to your boards, then type a topic or choose a template.
 
-**How do I add my own feed?** Open Settings and add its RSS address.
+**How do I add the outlets I read?** Open Settings and add an outlet's RSS address under Custom RSS sources. Most outlets list theirs on their website. New feeds show up in the My feeds tile.
+
+**Why are there no stock prices?** They need your own free key from [finnhub.io](https://finnhub.io). Add it in Settings. Treasury yields and exchange rates work without one.
 
 [Privacy policy](PRIVACY.md)

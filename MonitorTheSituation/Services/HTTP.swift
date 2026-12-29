@@ -15,8 +15,9 @@ struct HTTP: Sendable {
         session = URLSession(configuration: configuration)
     }
 
-    func data(_ url: URL, headers: [String: String] = [:]) async throws -> Data {
+    func data(_ url: URL, headers: [String: String] = [:], timeout: TimeInterval? = nil) async throws -> Data {
         var request = URLRequest(url: url)
+        if let timeout { request.timeoutInterval = timeout }
         for (field, value) in headers {
             request.setValue(value, forHTTPHeaderField: field)
         }

@@ -1,9 +1,19 @@
 import SwiftUI
 
+@MainActor
+private func missingSources(_ module: Module, _ library: LibraryStore) -> String? {
+    if module.config.sourceIDs.isEmpty { return "Add outlets in the module settings." }
+    if module.config.sourceIDs == [SourceCatalog.allCustom], library.customSources.isEmpty {
+        return "Add the outlets you read in Settings, under Custom RSS sources."
+    }
+    return nil
+}
+
 struct FeedTile: View {
     private let module: Module
     private let board: Board
     @Environment(FeedStore.self) private var feed
+    @Environment(LibraryStore.self) private var library
 
     init(module: Module, board: Board) {
         self.module = module
@@ -16,8 +26,8 @@ struct FeedTile: View {
             TileFittingRows(items: items) { item in
                 TileHeadlineRow(item: item)
             }
-        } else if module.config.sourceIDs.isEmpty {
-            TileMessage(text: "Add outlets in the module settings.")
+        } else if let missing = missingSources(module, library) {
+            TileMessage(text: missing)
         } else {
             TileMessage(text: TileText.empty(isLoading: feed.refreshing.contains(board.id),
                                              error: feed.moduleErrors[module.id],
@@ -30,6 +40,7 @@ struct FeedDetail: View {
     private let module: Module
     private let board: Board
     @Environment(FeedStore.self) private var feed
+    @Environment(LibraryStore.self) private var library
 
     init(module: Module, board: Board) {
         self.module = module
@@ -39,8 +50,7 @@ struct FeedDetail: View {
     var body: some View {
         let items = feed.items(for: module, on: board)
         if items.isEmpty {
-            TileMessage(text: module.config.sourceIDs.isEmpty
-                        ? "Add outlets in the module settings." : TileText.waiting)
+            TileMessage(text: missingSources(module, library) ?? TileText.waiting)
         } else {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(items) { item in

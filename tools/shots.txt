@@ -1,2 +1,1 @@
-sample-strait 14 -sample YES -board STR
-sample-ships 14 -sample YES -board STR -module traffic
+full-strait 25 -board STR

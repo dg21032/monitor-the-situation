@@ -19,7 +19,13 @@ struct MonitorTheSituationApp: App {
 
     init() {
         var feeds: any FeedProviding = FeedClient()
+        #if STORE_EDITION
+        var market: any QuoteProviding = OpenMarketClient()
+        let searcher: any SymbolSearching = FinnhubClient()
+        #else
         var market: any QuoteProviding = MarketClient()
+        let searcher: any SymbolSearching = SymbolSearchClient()
+        #endif
         var hazards: any HazardProviding = HazardClient()
         var coverage: any VolumeProviding = VolumeClient()
         var calendar: any CalendarProviding = CalendarClient()
@@ -54,7 +60,7 @@ struct MonitorTheSituationApp: App {
         _boards = State(initialValue: boards)
         _feed = State(initialValue: feed)
         _visits = State(initialValue: VisitStore())
-        _desk = State(initialValue: DeskStore(company: CompanyClient(), searcher: SymbolSearchClient(), calendar: calendar))
+        _desk = State(initialValue: DeskStore(company: CompanyClient(), searcher: searcher, calendar: calendar))
         _alerts = State(initialValue: alerts)
         _articles = State(initialValue: articles)
         _traffic = State(initialValue: traffic)

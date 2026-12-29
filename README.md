@@ -16,7 +16,9 @@ Work happens on `dev`; `main` holds what was released. One session on one Mac bu
 
 The session is started by hand from the repository that holds the App Store Connect key, with its `monitor-testflight.yml` workflow. Results are on that repository's `monitor-results` branch. `Mac` in this repository does the same once the `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` secrets are added here.
 
-To upload, put `[testflight]` in the commit message. It uploads only if the tests pass.
+There are two editions of the same app. The full one has news outlets, Google News search and Yahoo prices, and is for testing only. The store edition (`EDITION_FLAGS=STORE_EDITION`, see `Core/Edition.swift`) has only sources that allow it, and leaves the rest to the user's own feeds and key.
+
+To upload, put `[testflight]` (full) or `[appstore]` (store edition, with new store pictures) in the commit message. It uploads only if the tests pass.
 
 ## Data sources
 

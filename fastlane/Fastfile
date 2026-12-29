@@ -73,11 +73,15 @@ platform :ios do
       git_basic_authorization: Base64.strict_encode64("x-access-token:#{ENV.fetch('GITHUB_TOKEN')}")
     )
 
+    # [appstore] in the commit message builds the store edition. Its build numbers end in .1.
+    store = `git log -1 --format=%B`.include?("[appstore]")
+    number = "#{ENV['BUILD_NUMBER'] || ENV.fetch('GITHUB_RUN_NUMBER')}#{'.1' if store}"
+    UI.message("Edition: #{store ? 'store' : 'full'}, build #{number}")
     build_app(
       project: "MonitorTheSituation.xcodeproj",
       scheme: "MonitorTheSituation",
       export_method: "app-store",
-      xcargs: "DEVELOPMENT_TEAM=#{ENV['TEAM_ID']} CURRENT_PROJECT_VERSION=#{ENV['BUILD_NUMBER'] || ENV.fetch('GITHUB_RUN_NUMBER')}"
+      xcargs: "DEVELOPMENT_TEAM=#{ENV['TEAM_ID']} CURRENT_PROJECT_VERSION=#{number}#{' EDITION_FLAGS=STORE_EDITION' if store}"
     )
     upload_to_testflight(skip_waiting_for_build_processing: true)
   end
@@ -271,7 +275,8 @@ platform :ios do
       }))
     end
 
-    build = must.(call.("Get", "v1/builds?filter[app]=#{app}&filter[processingState]=VALID&sort=-uploadedDate&limit=1"))["data"].first
+    build = must.(call.("Get", "v1/builds?filter[app]=#{app}&filter[processingState]=VALID&sort=-uploadedDate&limit=20"))["data"].find { |b| b["attributes"]["version"].end_with?(".1") }
+    UI.user_error!("No store edition build yet. Push a commit marked [appstore] first.") unless build
     must.(call.("Patch", "v1/appStoreVersions/#{version}/relationships/build", { data: { type: "builds", id: build["id"] } }))
     UI.message("Build chosen: #{build['attributes']['version']}")
 

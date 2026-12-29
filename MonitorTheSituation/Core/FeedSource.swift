@@ -15,7 +15,28 @@ struct FeedSource: Identifiable, Codable, Hashable, Sendable {
 }
 
 enum SourceCatalog {
-    static let builtIn: [FeedSource] = [
+    /// Stands for every feed the user added.
+    static let allCustom = "custom-all"
+
+    /// US government agencies, whose own work is in the public domain.
+    static let open: [FeedSource] = [
+        make("fed-press", "Federal Reserve", "https://www.federalreserve.gov/feeds/press_all.xml", .markets),
+        make("bea-news", "Bureau of Economic Analysis", "https://apps.bea.gov/rss/rss.xml", .markets),
+        make("eia-today", "Energy Information Administration", "https://www.eia.gov/rss/todayinenergy.xml", .markets),
+        make("cftc-press", "CFTC", "https://www.cftc.gov/RSS/RSSGP/rssgp.xml", .markets),
+        make("dod-news", "US Defense Department", "https://www.defense.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=945", .defense),
+        make("nasa-news", "NASA", "https://www.nasa.gov/feed/", .science),
+        make("noaa-news", "NOAA", "https://www.noaa.gov/rss.xml", .science),
+        make("nhc-atlantic", "National Hurricane Center", "https://www.nhc.noaa.gov/index-at.xml", .science),
+        make("nist-news", "NIST", "https://www.nist.gov/news-events/news/rss.xml", .technology),
+    ]
+
+    #if STORE_EDITION
+    static let builtIn: [FeedSource] = open
+    #else
+    static let builtIn: [FeedSource] = outlets + open
+
+    private static let outlets: [FeedSource] = [
         make("bbc-world", "BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml", .world),
         make("nyt-world", "NYT World", "https://rss.nytimes.com/services/xml/rss/nyt/World.xml", .world),
         make("guardian-world", "The Guardian", "https://www.theguardian.com/world/rss", .world),
@@ -35,6 +56,7 @@ enum SourceCatalog {
         make("yt-bbc", "BBC News Video", "https://www.youtube.com/feeds/videos.xml?channel_id=UC16niRr50-MSBwiO3YDb3RA", .video),
         make("yt-dw", "DW Video", "https://www.youtube.com/feeds/videos.xml?channel_id=UCknLrEdhRCp1aegoMqRaCZg", .video),
     ]
+    #endif
 
     private static func make(_ id: String, _ name: String, _ url: String, _ category: FeedSource.Category) -> FeedSource {
         FeedSource(id: id, name: name, url: URL(string: url)!, category: category)

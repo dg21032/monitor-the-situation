@@ -1,7 +1,7 @@
 #!/bin/bash
 # Follows the `dev` branch on one Mac: build, unit tests, pictures (shots.txt), screen tests (ui_tests.txt), then wait.
 # Results go to the branch named by RESULTS_BRANCH, in the repository that runs this. Ends after 20 idle minutes or 2.5 hours, or when a commit asks for an upload.
-# [store] in a commit message also takes the App Store pictures.
+# [testflight] uploads the full edition and [appstore] the store edition. [store] or [appstore] also takes store pictures.
 APP=com.dg21032.monitorthesituation
 project="-project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -derivedDataPath build"
 fast="ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO"
@@ -76,8 +76,13 @@ while :; do
     run_tests "$out/result.txt" -only-testing:MonitorTheSituationTests && passed=1
     note "TESTS DONE"; publish "Tested ${sha::7}"
     pictures; publish "Pictures ${sha::7}"
-    if git log -1 --format=%B | grep -q "\[store\]"; then
-      bash tools/store_shots.sh "$out/store" "$hinge" >> "$out/shots.txt" 2>&1; publish "Store pictures ${sha::7}"
+    if git log -1 --format=%B | grep -qE "\[store\]|\[appstore\]"; then
+      # The store edition is compiled apart, so it is built here too before it can be uploaded.
+      xcodebuild build -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -derivedDataPath build-store \
+        -destination 'generic/platform=iOS Simulator' $fast EDITION_FLAGS=STORE_EDITION > build.log 2>&1 && note "STORE BUILD OK" \
+        || { passed=""; echo "STORE BUILD FAILED" >> "$out/result.txt"; grep "error:" build.log | sort -u | head -60 >> "$out/result.txt"; }
+      publish "Store build ${sha::7}"
+      [ -n "$passed" ] && bash tools/store_shots.sh "$out/store" "$hinge" >> "$out/shots.txt" 2>&1; publish "Store pictures ${sha::7}"
     fi
     only=$(sed '/^$/d; s/^/-only-testing:MonitorTheSituationUITests\//' tools/ui_tests.txt)
     [ -n "$only" ] && { run_tests "$out/ui.txt" $only || passed=""; }
@@ -87,7 +92,7 @@ while :; do
   fi
   publish "Finished ${sha::7}"
   done_sha=$sha; idle=$(date +%s)
-  if [ -n "$passed" ] && git log -1 --format=%B | grep -q "\[testflight\]"; then
+  if [ -n "$passed" ] && git log -1 --format=%B | grep -q -E "\[testflight\]|\[appstore\]"; then
     xcrun simctl shutdown all # a running simulator starves the upload's build
     { echo "release=true"; echo "sha=$sha"; } >> "$GITHUB_OUTPUT"; exit 0
   fi

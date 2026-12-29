@@ -32,15 +32,15 @@ final class ServiceMarketDecodingTests: XCTestCase {
     }
 
     func testFinnhub() throws {
-        let price = try MarketClient.decodeFinnhub(Data(#"{"c":12.5,"pc":12,"t":1790000000}"#.utf8))
+        let price = try FinnhubClient.decode(Data(#"{"c":12.5,"pc":12,"t":1790000000}"#.utf8))
         XCTAssertEqual(price, FinnhubPrice(current: 12.5, previousClose: 12))
-        XCTAssertThrowsError(try MarketClient.decodeFinnhub(Data(#"{"c":0,"pc":0,"t":0}"#.utf8)))
+        XCTAssertThrowsError(try FinnhubClient.decode(Data(#"{"c":0,"pc":0,"t":0}"#.utf8)))
     }
 
     func testSymbols() throws {
-        XCTAssertTrue(MarketClient.isPlainStock("BRK.B"))
-        XCTAssertFalse(MarketClient.isPlainStock("^GSPC"))
-        XCTAssertFalse(MarketClient.isPlainStock("BTC-USD"))
+        XCTAssertTrue(FinnhubClient.isPlainStock("BRK.B"))
+        XCTAssertFalse(FinnhubClient.isPlainStock("^GSPC"))
+        XCTAssertFalse(FinnhubClient.isPlainStock("BTC-USD"))
         let index = try XCTUnwrap(MarketClient.yahooURL(symbol: "^GSPC", range: .day))
         XCTAssertTrue(index.absoluteString.contains("/chart/%5EGSPC?range=1d&interval=5m"))
         let future = try XCTUnwrap(MarketClient.yahooURL(symbol: "CL=F", range: .year))
