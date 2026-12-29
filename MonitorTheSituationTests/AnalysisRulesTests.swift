@@ -37,11 +37,11 @@ final class AnalysisRulesTests: XCTestCase {
         report.developments.first { $0.itemIDs.contains(id) }
     }
 
-    func testFirstReportReadsAsBaseline() {
+    func testFirstReportNamesTheTopStory() {
         let report = firstReport()
         XCTAssertEqual(report.developments.count, 3)
         XCTAssertTrue(report.developments.allSatisfy { $0.status == .new })
-        XCTAssertTrue(report.headline.hasPrefix("Baseline:"))
+        XCTAssertTrue(report.headline.hasPrefix("Leading "))
         XCTAssertEqual(report.sourceCount, 3)
     }
 

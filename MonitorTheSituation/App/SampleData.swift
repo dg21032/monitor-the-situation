@@ -52,6 +52,11 @@ enum SampleData {
         item("storm", "Hurricane season ends quieter than forecast", "", outlet: 2, minutes: 140),
     ]
 
+    static func name(_ symbol: String) -> String {
+        let companies = ["NVDA": "NVIDIA", "AAPL": "Apple", "MSFT": "Microsoft"]
+        return companies[symbol] ?? WorldMarkets.groups.flatMap(\.entries).first { $0.symbol == symbol }?.name ?? symbol
+    }
+
     static let prices: [String: Double] = [
         "^GSPC": 7412, "^IXIC": 25_080, "^DJI": 51_300, "^RUT": 2790, "^GSPTSE": 31_900, "^BVSP": 158_000, "^FTSE": 9870, "^GDAXI": 24_600,
         "^FCHI": 8210, "^STOXX50E": 5760, "^N225": 50_900, "^HSI": 26_100, "000001.SS": 3920, "^KS11": 4120, "^NSEI": 26_300, "^AXJO": 8790,
@@ -92,15 +97,15 @@ struct SampleMarket: QuoteProviding {
         let points = values.enumerated().map { (index: Int, value: Double) -> PricePoint in
             PricePoint(date: start.addingTimeInterval(Double(index) * 300), value: value / last * price)
         }
-        return Quote(symbol: symbol, name: symbol, price: price, previousClose: price / last, points: points, asOf: .now)
+        return Quote(symbol: symbol, name: SampleData.name(symbol), price: price, previousClose: price / last, points: points, asOf: .now)
     }
 }
 
 struct SampleHazards: HazardProviding {
     func hazards() async throws -> [SignalItem] {
         let places: [(String, Double, Double, Double)] = [
-            ("South of the Fiji Islands", -21.5, -178.9, 5.1), ("Off the coast of central Chile", -31.2, -72.0, 5.6), ("Near the east coast of Honshu", 37.9, 142.6, 4.9),
-            ("Crete, Greece", 34.9, 25.1, 4.7), ("Southern Alaska", 60.1, -152.4, 5.3), ("Banda Sea", -6.4, 129.7, 6.1), ("Northern Mid-Atlantic Ridge", 44.2, -28.3, 4.8),
+            ("Banda Sea", -6.4, 129.7, 6.1), ("Near the east coast of Honshu", 37.9, 142.6, 5.4), ("Mindanao, Philippines", 6.9, 126.4, 5.2), ("Hindu Kush, Afghanistan", 36.4, 70.7, 4.9),
+            ("Southwest of Sumatra", -4.8, 102.1, 5.6), ("Taiwan region", 24.1, 121.9, 4.8), ("Tibetan Plateau", 33.2, 87.5, 4.7),
         ]
         return places.enumerated().map { (index: Int, place: (String, Double, Double, Double)) -> SignalItem in
             SignalItem(id: "sample-quake-\(index)", kind: .hazard, title: "M \(place.3) - \(place.0)", sourceID: "usgs", sourceName: "Sample",
@@ -159,8 +164,9 @@ struct SampleTraffic: AircraftProviding, VesselProviding, TransitProviding {
 
     func transits(passage: String) async throws -> [DailyTransits] {
         (0..<420).map { (day: Int) -> DailyTransits in
-            let usual = 92 + sin(Double(day) / 6) * 9
-            let level = day < 300 ? usual : min(usual, 22 + Double(day - 300) * 0.42)
+            let noise = Double((day * 7919 + 131) % 23) - 11
+            let usual = 92 + sin(Double(day) / 40) * 6 + noise
+            let level = day < 300 ? usual : min(usual, 22 + Double(day - 300) * 0.42 + noise * 0.4)
             return DailyTransits(date: Date.now.addingTimeInterval(Double(day - 425) * 86_400), total: Int(level), tankers: Int(level * 0.55))
         }
     }

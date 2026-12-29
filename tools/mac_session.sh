@@ -14,6 +14,8 @@ git -C "$out" config user.name github-actions; git -C "$out" config user.email g
 branch=${RESULTS_BRANCH:-dev-results}
 auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$RESULTS_TOKEN" | base64 | tr -d '\n')"
 publish() {
+  # Kept for the whole session, because each push replaces the other results.
+  [ -f "$RUNNER_TEMP/uploads.txt" ] && cp "$RUNNER_TEMP/uploads.txt" "$out/uploads.txt"
   git -C "$out" add -A
   git -C "$out" commit -qm "$1" --allow-empty
   git -C "$out" -c "http.https://github.com/.extraheader=$auth" push -qf "https://github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/$branch
@@ -47,6 +49,7 @@ run_tests() { # destination file, then -only-testing arguments
 if [ -n "$UPLOADED_SHA" ]; then
   echo "$UPLOADED_SHA" > "$out/sha.txt"; echo "UPLOAD $UPLOAD" > "$out/result.txt"
   [ "$UPLOAD" = success ] || grep -iE "error|add the|create the|invalid|denied" "$RUNNER_TEMP/upload.log" | tail -25 >> "$out/result.txt"
+  { echo "UPLOAD $UPLOAD of ${UPLOADED_SHA::7}"; tail -n +2 "$out/result.txt"; } >> "$RUNNER_TEMP/uploads.txt"
   publish "Upload $UPLOAD"
 else
   # A push made while a session ran also queued this run. Skip it if that session covered it.

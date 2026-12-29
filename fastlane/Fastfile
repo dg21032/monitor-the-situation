@@ -81,7 +81,7 @@ platform :ios do
     upload_to_testflight(skip_waiting_for_build_processing: true)
   end
 
-  desc "Name the app and prepare a public TestFlight link. Contact details and the review stay with the owner."
+  desc "Prepare a public TestFlight link. Contact details and the review stay with the owner."
   lane :public_beta do
     call, must, link = app_store_connect
     text = ->(name) { File.read(File.join(__dir__, "testflight", "#{name}.txt")).strip }
@@ -89,19 +89,6 @@ platform :ios do
     app = must.(call.("Get", "v1/apps?filter[bundleId]=#{id}"))["data"].find { |a| a["attributes"]["bundleId"] == id }
     locale = app["attributes"]["primaryLocale"]
     app = app["id"]
-
-    # Names are unique across the App Store, so take the first one that's free.
-    names = ["Monitor The Situation", "Monitor The Situation: News", "Monitor: The Situation"]
-    must.(call.("Get", "v1/apps/#{app}/appInfos"))["data"].each do |info|
-      must.(call.("Get", "v1/appInfos/#{info['id']}/appInfoLocalizations"))["data"].each do |l|
-        old = l["attributes"]["name"]
-        next UI.message("Name: #{old}") if names.include?(old)
-        new = names.find do |n|
-          call.("Patch", "v1/appInfoLocalizations/#{l['id']}", { data: { type: "appInfoLocalizations", id: l["id"], attributes: { name: n } } })[0] == 200
-        end
-        new ? UI.success("Renamed from #{old} to #{new}") : UI.important("Every name was refused. It's still #{old}")
-      end
-    end
 
     about = { description: text.("description") }
     pages = must.(call.("Get", "v1/apps/#{app}/betaAppLocalizations"))["data"]
