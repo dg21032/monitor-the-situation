@@ -81,6 +81,14 @@ final class OpenSourceTests: XCTestCase {
         XCTAssertEqual(WorldMarkets.changeText(stock), "+1.00%")
     }
 
+    func testWidgetsReadWhatTheAppWrote() {
+        let before = SharedBox.load()
+        defer { if let before { SharedBox.save(before) } }
+        XCTAssertTrue(SharedBox.save(.sample))
+        XCTAssertTrue(SharedBox.save(.sample), "The second save replaces the first")
+        XCTAssertEqual(SharedBox.load(), .sample)
+    }
+
     func testWidgetBookRoundTrip() throws {
         let book = WidgetBook.sample
         let copy = try JSONDecoder().decode(WidgetBook.self, from: JSONEncoder().encode(book))

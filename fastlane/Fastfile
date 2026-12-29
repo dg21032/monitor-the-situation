@@ -1,4 +1,3 @@
-require "plist"
 require "base64"
 require "digest"
 
@@ -57,7 +56,6 @@ platform :ios do
       bundle = Spaceship::ConnectAPI::BundleId.find(one) ||
                Spaceship::ConnectAPI::BundleId.create(name: one == id ? "Monitor The Situation" : "Monitor The Situation widgets", platform: "IOS", identifier: one)
       ENV["TEAM_ID"] = bundle.seed_id
-      bundle.create_capability("APP_GROUPS") unless bundle.get_capabilities.map(&:capability_type).include?("APP_GROUPS")
     end
 
     unless Spaceship::ConnectAPI::App.find(id)
@@ -75,41 +73,7 @@ platform :ios do
       git_branch: "signing",
       git_basic_authorization: Base64.strict_encode64("x-access-token:#{ENV.fetch('GITHUB_TOKEN')}")
     }
-    group = "group.#{id}"
-    without_group = lambda do
-      match(type: "appstore", app_identifier: ids, force: true, **storage)
-      ids.reject { |one| File.binread(ENV.fetch("sigh_#{one}_appstore_profile-path")).include?("<string>#{group}</string>") }
-    end
-    unless without_group.call.empty?
-      # Apple's API can't assign an App Group, but Xcode's own signing can. It only has to happen once.
-      # An App Store profile is used, because a development one needs a registered device.
-      UI.message("Setting up the App Group with Xcode")
-      root = File.expand_path("..", __dir__)
-      archive = File.join(root, "build-group", "Group.xcarchive")
-      app = File.join(archive, "Products/Applications/MonitorTheSituation.app")
-      options = File.join(root, "build-group", "options.plist")
-      key_path = File.join(Dir.tmpdir, "AuthKey_#{key_id}.p8")
-      File.write(key_path, key, perm: 0o600)
-      begin
-        sh("cd .. && xcodebuild archive -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -archivePath #{archive} " \
-           "-destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO | grep -E 'error:|ARCHIVE' | sort -u")
-        # Signed for nobody, only to carry the entitlements that the export reads.
-        [File.join(app, "PlugIns/MonitorWidgets.appex"), app].each do |part|
-          sh("codesign --force --sign - --entitlements ../AppGroup.entitlements #{part}")
-        end
-        File.write(options, { "method" => "app-store-connect", "destination" => "export", "signingStyle" => "automatic",
-                              "teamID" => ENV["TEAM_ID"] }.to_plist)
-        sh("xcodebuild -exportArchive -archivePath #{archive} -exportPath #{root}/build-group/out -exportOptionsPlist #{options} " \
-           "-allowProvisioningUpdates -authenticationKeyPath #{key_path} -authenticationKeyID #{key_id} " \
-           "-authenticationKeyIssuerID #{issuer_id} 2>&1 | grep -iE 'error|group|EXPORT' | sort -u")
-      rescue StandardError => e
-        UI.important("Xcode could not finish: #{e.message}")
-      ensure
-        File.delete(key_path)
-      end
-      left = without_group.call
-      UI.user_error!("The owner has to add the App Group #{group} to #{left.join(' and ')} at developer.apple.com/account/resources.") unless left.empty?
-    end
+    match(type: "appstore", app_identifier: ids, force: true, **storage)
 
     # [appstore] in the commit message builds the store edition. Its build numbers end in .1.
     store = `git log -1 --format=%B`.include?("[appstore]")

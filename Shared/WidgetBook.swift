@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 /// What the widgets show, written by the app after every refresh. Kept small, and free of holdings and notes.
 struct WidgetBook: Codable, Equatable, Sendable {
@@ -75,22 +76,33 @@ struct WidgetBook: Codable, Equatable, Sendable {
 }
 
 /// The folder both the app and its widgets can read.
+/// One keychain item that the app writes and the widgets read. Both list the same access group first in
+/// Shared.entitlements, so no group is named here. It holds only what a widget shows.
 enum SharedBox {
-    static let group = "group.com.dg21032.monitorthesituation"
-
-    /// Nil in unsigned builds, such as the ones the tests use.
-    private static var file: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?.appending(path: "widgets.json")
-    }
+    private static let item: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "widgets",
+        kSecAttrAccount as String: "book"
+    ]
 
     static func load() -> WidgetBook? {
-        guard let file, let data = try? Data(contentsOf: file) else { return nil }
+        var query = item
+        query[kSecReturnData as String] = true
+        var found: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess, let data = found as? Data else { return nil }
         return try? JSONDecoder().decode(WidgetBook.self, from: data)
     }
 
-    static func save(_ book: WidgetBook) {
-        guard let file, let data = try? JSONEncoder().encode(book) else { return }
-        // Readable on the Lock Screen after the first unlock.
-        try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    @discardableResult
+    static func save(_ book: WidgetBook) -> Bool {
+        guard let data = try? JSONEncoder().encode(book) else { return false }
+        // Readable on the Lock Screen after the first unlock, and never copied to another device.
+        let values: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]
+        let status = SecItemUpdate(item as CFDictionary, values as CFDictionary)
+        guard status == errSecItemNotFound else { return status == errSecSuccess }
+        return SecItemAdd(item.merging(values) { (_: Any, new: Any) -> Any in new } as CFDictionary, nil) == errSecSuccess
     }
 }

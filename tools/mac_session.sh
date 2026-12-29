@@ -4,7 +4,7 @@
 # [testflight] uploads the full edition and [appstore] the store edition. [store] or [appstore] also takes store pictures.
 APP=com.dg21032.monitorthesituation
 project="-project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -derivedDataPath build"
-fast="ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO"
+fast="ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO"
 D=$(xcrun simctl list devices available | grep 'iPhone Duo' | tail -1 | grep -oE '[0-9A-F-]{36}')
 hinge=$RUNNER_TEMP/hinge; clock=$RUNNER_TEMP/started; [ -f "$clock" ] || date +%s > "$clock"
 idle=$(date +%s); done_sha=$UPLOADED_SHA
