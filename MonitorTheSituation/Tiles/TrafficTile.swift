@@ -304,6 +304,9 @@ struct TrafficDetail: View {
             Hairline()
             selected(snapshot)
             filters
+            NotifyButton(condition: .traffic(regionID: region.id), about: "unusual traffic around \(region.name)")
+                .padding(.horizontal, Theme.gutter)
+                .padding(.bottom, Theme.gap)
             Hairline()
             summary(region, snapshot)
             Hairline()

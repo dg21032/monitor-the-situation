@@ -485,7 +485,7 @@ private struct TileQuoteHeader: View {
         }
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(quote.name), \(Fmt.price(quote.price)), \(Fmt.percent(quote.changePercent))")
+        .accessibilityLabel("\(quote.name), \(Fmt.price(quote.price)), \(WorldMarkets.changeText(quote))")
     }
 
     private var price: some View {
@@ -493,7 +493,7 @@ private struct TileQuoteHeader: View {
     }
 
     private var change: some View {
-        Text("\(Fmt.signed(quote.change))  \(Fmt.percent(quote.changePercent))")
+        Text(WorldMarkets.isYield(quote.symbol) ? WorldMarkets.changeText(quote) : "\(Fmt.signed(quote.change))  \(Fmt.percent(quote.changePercent))")
             .font(.mtsData)
             .foregroundStyle(Theme.change(quote.change))
     }

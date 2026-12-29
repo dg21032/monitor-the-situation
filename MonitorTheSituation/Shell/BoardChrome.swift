@@ -9,8 +9,11 @@ struct BoardChrome: ViewModifier {
     @Environment(BoardStore.self) private var boards
     @Environment(FeedStore.self) private var feed
     @Environment(ShellState.self) private var shell
+    @Environment(AlertStore.self) private var alerts
     @Environment(\.refreshBoard) private var refreshBoard
     @State private var now: Date = .now
+    @State private var isExplaining = false
+    @State private var isOff = false
 
     init(isWide: Bool) {
         self.isWide = isWide
@@ -23,6 +26,7 @@ struct BoardChrome: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { items }
             .task { await tick() }
+            .notificationPrompts(isExplaining: $isExplaining, isOff: $isOff)
     }
 
     private var subtitle: String {
@@ -88,6 +92,10 @@ struct BoardChrome: ViewModifier {
             if let id = boards.selectedID { shell.sheet = .editBoard(id) }
         }
         .accessibilityIdentifier("toolbar.edit")
+        if let id = boards.selectedID {
+            Toggle("Notify me about this board", systemImage: "bell.badge", isOn: notifying(id))
+                .accessibilityIdentifier("toolbar.notify")
+        }
         Button("Alerts", systemImage: "bell") { shell.sheet = .alerts }
             .accessibilityIdentifier("toolbar.alerts")
         Button("Themes", systemImage: "paintpalette") { shell.sheet = .themes }
@@ -109,6 +117,20 @@ struct BoardChrome: ViewModifier {
             Label("Show beside", systemImage: "rectangle.split.2x1")
         }
         .accessibilityIdentifier("toolbar.beside")
+    }
+
+    private func notifying(_ boardID: UUID) -> Binding<Bool> {
+        let condition = AlertRule.Condition.boardUpdate(boardID: boardID)
+        return Binding(get: { alerts.isNotifying(condition) }, set: { (value: Bool) in
+            guard value != alerts.isNotifying(condition) else { return }
+            Task {
+                switch await alerts.tapNotify(condition) {
+                case .explain: isExplaining = true
+                case .off: isOff = true
+                case nil: break
+                }
+            }
+        })
     }
 
     private var focus: Binding<Bool> {

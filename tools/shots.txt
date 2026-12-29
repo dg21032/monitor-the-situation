@@ -1,1 +1,7 @@
-full-strait 25 -board STR
+widgets 6 -widgets YES
+alerts 6 -board STR -sheet alerts
+traffic 18 -board STR -module traffic
+story 14 -sample YES -board STR -story YES
+@fold open
+widgets-open 6 -widgets YES
+@fold close

@@ -17,6 +17,8 @@ struct MonitorTheSituationApp: App {
     /// Held here because the notification center keeps only a weak reference.
     private let notifications = NotificationRouter()
 
+    private let widgets: WidgetWriter
+
     init() {
         var feeds: any FeedProviding = FeedClient()
         #if STORE_EDITION
@@ -30,7 +32,7 @@ struct MonitorTheSituationApp: App {
         var coverage: any VolumeProviding = VolumeClient()
         var calendar: any CalendarProviding = CalendarClient()
         var articles = ArticleStore(client: ArticleClient(), summarizer: ArticleSummarizer())
-        var traffic = TrafficStore(aircraft: AircraftClient(), vessels: VesselClient(), transits: TransitClient())
+        var liveTraffic = TrafficStore(aircraft: AircraftClient(), vessels: VesselClient(), transits: TransitClient())
         #if DEBUG
         if SampleData.isOn {
             SampleData.prepare(.shared)
@@ -40,22 +42,27 @@ struct MonitorTheSituationApp: App {
             coverage = SampleVolume()
             calendar = SampleCalendar()
             articles = ArticleStore(client: SampleArticles(), summarizer: SampleArticles())
-            traffic = TrafficStore(aircraft: SampleTraffic(), vessels: SampleTraffic(), transits: SampleTraffic())
+            liveTraffic = TrafficStore(aircraft: SampleTraffic(), vessels: SampleTraffic(), transits: SampleTraffic())
         }
         #endif
+        let traffic = liveTraffic
         let library = LibraryStore()
         let boards = BoardStore()
         let feed = FeedStore(feeds: feeds, market: market, hazards: hazards, coverage: coverage,
                              analyzer: RulesAnalyzer(), writer: ModelWriter(), library: library)
         let alerts = AlertStore()
+        let widgets = WidgetWriter()
         // Wired here, not in a view: a background launch may never show one.
         feed.onRefresh = { [weak feed] (board: Board) in
             guard let feed else { return }
             alerts.refreshed(board: board, feed: feed)
+            widgets.write(boards: boards.boards, feed: feed, traffic: traffic)
         }
+        alerts.trafficFindings = { (id: String) -> [TrafficFinding] in await traffic.findingsNow(id) }
         alerts.boardHolding = { (symbol: String) -> UUID? in
             boards.boards.first { $0.symbols.contains(symbol) }?.id
         }
+        self.widgets = widgets
         _library = State(initialValue: library)
         _boards = State(initialValue: boards)
         _feed = State(initialValue: feed)
@@ -82,7 +89,11 @@ struct MonitorTheSituationApp: App {
                 .tint(Theme.ink)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { BackgroundRefresh.schedule() }
+            if phase == .background {
+                BackgroundRefresh.schedule()
+                // Reading a board, renaming it or changing the theme shows on the widgets too.
+                widgets.write(boards: boards.boards, feed: feed, traffic: traffic)
+            }
         }
         .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) { [boards, feed, alerts] in
             await BackgroundRefresh.run(boards: boards, feed: feed, alerts: alerts)

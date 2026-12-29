@@ -1,4 +1,6 @@
-# Monitor The Situation
+# Situational Awareness Boards
+
+The repository, the Xcode project and the bundle ID keep the app's first name, Monitor The Situation.
 
 A modular monitoring terminal for iPhone and iPhone Duo. Boards hold modules (prices, portfolio, news, a tracked situation, media, hazard map, ships and planes, coverage volume, clocks, notes). After each refresh the app files an analysis of what changed.
 

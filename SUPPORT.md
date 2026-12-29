@@ -1,4 +1,4 @@
-# Monitor The Situation support
+# Situational Awareness Boards support
 
 **Need help or found a problem?** [Send a message here](https://github.com/dg21032/monitor-the-situation/issues/new). It's public, so please leave out anything private.
 

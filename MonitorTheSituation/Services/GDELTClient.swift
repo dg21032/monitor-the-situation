@@ -8,6 +8,7 @@ actor GDELTGate {
     private var tail: Task<Data, Error>?
     private var hasAsked = false
     private var blockedUntil: Date?
+    private var refusals = 0
 
     init(spacing: Duration = .seconds(6)) { self.spacing = spacing }
 
@@ -21,7 +22,8 @@ actor GDELTGate {
         return try await task.value
     }
 
-    /// Tries twice, because a refusal is often cleared by the next request. Then nobody asks for 5 minutes.
+    /// Tries twice, because a refusal is often cleared by the next request. Then nobody asks for 80 seconds,
+    /// and twice as long after every further refusal, up to 15 minutes.
     private func ask(_ load: @Sendable () async throws -> Data) async throws -> Data {
         if let blockedUntil, blockedUntil > .now { throw ServiceError.badStatus(429) }
         for attempt in 0..<2 {
@@ -30,11 +32,13 @@ actor GDELTGate {
             do {
                 let data = try await load()
                 if Self.isRefusal(data) { throw ServiceError.badStatus(429) }
+                refusals = 0
                 return data
             } catch ServiceError.badStatus(429) where attempt == 0 {
                 continue
             } catch ServiceError.badStatus(429) {
-                blockedUntil = Date.now.addingTimeInterval(5 * 60)
+                blockedUntil = Date.now.addingTimeInterval(min(80 * pow(2, Double(refusals)), 900))
+                refusals += 1
                 throw ServiceError.badStatus(429)
             }
         }

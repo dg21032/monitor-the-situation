@@ -33,6 +33,7 @@ def marketing_version
   File.read(File.join(__dir__, "../MonitorTheSituation.xcodeproj/project.pbxproj"))[/MARKETING_VERSION = ([\d.]+);/, 1]
 end
 
+APP_NAME = "Situational Awareness Boards"
 PAGES = "https://github.com/dg21032/monitor-the-situation/blob/main"
 
 platform :ios do
@@ -50,9 +51,13 @@ platform :ios do
     Spaceship::ConnectAPI.token ||= Spaceship::ConnectAPI::Token.create(key_id: key_id, issuer_id: issuer_id, key: key)
 
     id = ENV.fetch("BUNDLE_ID")
-    bundle = Spaceship::ConnectAPI::BundleId.find(id) ||
-             Spaceship::ConnectAPI::BundleId.create(name: "Monitor The Situation", platform: "IOS", identifier: id)
-    ENV["TEAM_ID"] = bundle.seed_id
+    ids = [id, "#{id}.widgets"]
+    ids.each do |one|
+      bundle = Spaceship::ConnectAPI::BundleId.find(one) ||
+               Spaceship::ConnectAPI::BundleId.create(name: one == id ? "Monitor The Situation" : "Monitor The Situation widgets", platform: "IOS", identifier: one)
+      ENV["TEAM_ID"] = bundle.seed_id
+      bundle.create_capability("APP_GROUPS") unless bundle.get_capabilities.map(&:capability_type).include?("APP_GROUPS")
+    end
 
     unless Spaceship::ConnectAPI::App.find(id)
       UI.user_error!("Create the app in App Store Connect with bundle ID #{id} first (My Apps, then +, then New App), then run this again.")
@@ -61,17 +66,37 @@ platform :ios do
     # Certificates and profiles are stored encrypted on the `signing` branch. The password comes from
     # the API key, so after replacing the key, delete that branch and revoke the old certificate.
     ENV["MATCH_PASSWORD"] = Digest::SHA256.hexdigest("match:" + key)
-    match(
-      type: "appstore",
+    storage = {
       readonly: false, # setup_ci turns this on, which would block the first certificate
-      app_identifier: id,
-      force: true,
       team_id: ENV["TEAM_ID"],
       storage_mode: "git",
       git_url: "https://github.com/#{ENV.fetch('GITHUB_REPOSITORY')}.git",
       git_branch: "signing",
       git_basic_authorization: Base64.strict_encode64("x-access-token:#{ENV.fetch('GITHUB_TOKEN')}")
-    )
+    }
+    group = "group.#{id}"
+    without_group = lambda do
+      match(type: "appstore", app_identifier: ids, force: true, **storage)
+      ids.reject { |one| File.binread(ENV.fetch("sigh_#{one}_appstore_profile-path")).include?("<string>#{group}</string>") }
+    end
+    unless without_group.call.empty?
+      # Apple's API can't assign an App Group, but Xcode's own signing can. It only has to happen once.
+      UI.message("Setting up the App Group with Xcode")
+      match(type: "development", skip_provisioning_profiles: true, app_identifier: id, **storage)
+      key_path = File.join(Dir.tmpdir, "AuthKey_#{key_id}.p8")
+      File.write(key_path, key, perm: 0o600)
+      begin
+        sh("cd .. && xcodebuild build -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -configuration Debug " \
+           "-destination generic/platform=iOS -derivedDataPath build-group DEVELOPMENT_TEAM=#{ENV['TEAM_ID']} -allowProvisioningUpdates " \
+           "-authenticationKeyPath #{key_path} -authenticationKeyID #{key_id} -authenticationKeyIssuerID #{issuer_id} | grep -E 'error:|warning: .*group|BUILD' | sort -u")
+      rescue StandardError => e
+        UI.important("Xcode could not finish: #{e.message}")
+      ensure
+        File.delete(key_path)
+      end
+      left = without_group.call
+      UI.user_error!("The owner has to add the App Group #{group} to #{left.join(' and ')} at developer.apple.com/account/resources.") unless left.empty?
+    end
 
     # [appstore] in the commit message builds the store edition. Its build numbers end in .1.
     store = `git log -1 --format=%B`.include?("[appstore]")
@@ -214,7 +239,7 @@ platform :ios do
     version = version["id"]
 
     # The owner releases it by hand, even after approval.
-    save.("appStoreVersions", version, { releaseType: "MANUAL", copyright: "#{Time.now.year} Monitor The Situation" })
+    save.("appStoreVersions", version, { releaseType: "MANUAL", copyright: "#{Time.now.year} #{APP_NAME}" })
     # Content rights are left to the owner: the app shows other outlets' headlines, and only the owner can say they may.
     page = must.(call.("Get", "v1/appStoreVersions/#{version}/appStoreVersionLocalizations"))["data"].find { |l| l["attributes"]["locale"] == "en-US" }["id"]
     save.("appStoreVersionLocalizations", page, { description: text.("store/description.txt"), keywords: text.("store/keywords.txt"),
@@ -225,7 +250,7 @@ platform :ios do
       primaryCategory: link.("appCategories", "NEWS"), secondaryCategory: link.("appCategories", "FINANCE")
     } } }))
     name = must.(call.("Get", "v1/appInfos/#{info}/appInfoLocalizations"))["data"].find { |l| l["attributes"]["locale"] == "en-US" }["id"]
-    save.("appInfoLocalizations", name, { subtitle: text.("store/subtitle.txt"), privacyPolicyUrl: "#{PAGES}/PRIVACY.md" })
+    save.("appInfoLocalizations", name, { name: APP_NAME, subtitle: text.("store/subtitle.txt"), privacyPolicyUrl: "#{PAGES}/PRIVACY.md" })
 
     # News can mention wars, weapons, drugs and crime, so those are marked as occasional.
     age = must.(call.("Get", "v1/appInfos/#{info}/ageRatingDeclaration"))["data"]["id"]

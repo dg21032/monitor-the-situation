@@ -1,4 +1,4 @@
-Monitor The Situation puts everything you follow on one screen, then tells you what changed.
+Situational Awareness Boards puts everything you follow on one screen, then tells you what changed.
 
 Build a board for each topic: a strait, a storm, the economy, your industry. Fill it with tiles, switch between boards, or focus on one.
 
@@ -22,7 +22,8 @@ MARKETS AND THE ECONOMY
 MAKE IT YOURS
 • Follow any topic, searched in the GDELT Project's open index of world news
 • Add the RSS feeds of the outlets you read. News from US agencies such as NASA and NOAA is built in
-• Set alerts for prices, words and growing stories
+• Put boards on your Home Screen and Lock Screen as widgets
+• Get notified about a board, a story, a strong earthquake, strange ship traffic, prices or a word
 • Choose from several themes, accent colors, spacing and number styles
 • Jump anywhere with the command bar, or use a keyboard
 

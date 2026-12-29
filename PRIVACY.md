@@ -1,8 +1,8 @@
-# Monitor The Situation privacy policy
+# Situational Awareness Boards privacy policy
 
 Last updated December 29, 2026
 
-Monitor The Situation has no account, no ads, no analytics and no server of its own. The developer receives nothing from the app.
+Situational Awareness Boards has no account, no ads, no analytics and no server of its own. The developer receives nothing from the app.
 
 ## What stays on your iPhone
 
@@ -26,7 +26,7 @@ These services have their own privacy policies.
 
 ## Notifications and calendar
 
-Alerts are created on your iPhone. If you add a release date to your calendar, Apple's own form saves it, and the app can't read your calendar.
+Alerts are created on your iPhone. Widgets show headlines, prices and ship counts from your boards, also on the Lock Screen if you add one there. They never show holdings or notes. If you add a release date to your calendar, Apple's own form saves it, and the app can't read your calendar.
 
 ## Deleting your data
 

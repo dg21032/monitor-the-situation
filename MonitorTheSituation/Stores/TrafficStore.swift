@@ -54,11 +54,28 @@ final class TrafficStore {
         }
     }
 
+    /// One check for alerts, with no map on screen. A feed asked in the last 2 minutes is not asked again.
+    func findingsNow(_ regionID: String) async -> [TrafficFinding] {
+        guard let region = TrafficRegion.preset(regionID) else { return [] }
+        prepare(region)
+        async let planes: Void = refreshPlanes(region)
+        async let ships: Void = refreshShips(region)
+        async let crossings: Void = refreshTransits(region)
+        _ = await (planes, ships, crossings)
+        record(region)
+        let snapshot = self.snapshot(region)
+        return TrafficAnalyzer.findings(region: region, aircraft: snapshot.aircraft, vessels: snapshot.vessels ?? [],
+                                        history: snapshot.history, transits: snapshot.transits)
+    }
+
+    private func prepare(_ region: TrafficRegion) {
+        guard snapshots[region.id] == nil else { return }
+        snapshots[region.id] = Snapshot(transits: disk.load("transits-" + region.id) ?? [],
+                                        history: disk.load("traffic-" + region.id) ?? [])
+    }
+
     private func start(_ region: TrafficRegion) {
-        if snapshots[region.id] == nil {
-            snapshots[region.id] = Snapshot(transits: disk.load("transits-" + region.id) ?? [],
-                                            history: disk.load("traffic-" + region.id) ?? [])
-        }
+        prepare(region)
         loops[region.id] = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }

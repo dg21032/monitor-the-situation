@@ -6,6 +6,7 @@ enum ServiceError: LocalizedError, Equatable, Sendable {
     var errorDescription: String? {
         switch self {
         case .badURL: "The address is not valid."
+        case .badStatus(429): "This source is busy. Trying again soon."
         case .badStatus(let code): "The source returned an error (\(code))."
         case .decoding: "The source sent data the app could not read."
         case .missingKey: "Add an API key in Settings."

@@ -48,14 +48,28 @@ struct StoryFileView: View {
             if thread.titles.count > 1 {
                 titleList(thread.titles)
             }
-            Button("Follow this story") {
-                // Swaps this sheet for the follow form.
-                shell.sheet = .followStory(boardID: boardID, storyID: storyID)
+            // Side by side, or stacked when large text needs the room.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.gap) { actions(thread) }
+                VStack(alignment: .leading, spacing: Theme.gap) { actions(thread) }
             }
-            .buttonStyle(SquareButtonStyle())
         }
         .padding(Theme.gutter)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func actions(_ thread: StoryThread) -> some View {
+        Button("Follow this story") {
+            // Swaps this sheet for the follow form.
+            shell.sheet = .followStory(boardID: boardID, storyID: storyID)
+        }
+        .buttonStyle(SquareButtonStyle())
+        NotifyButton(condition: .story(boardID: boardID, storyID: thread.id, title: title(thread)),
+                     about: "this story")
+    }
+
+    private func title(_ thread: StoryThread) -> String {
+        latestDevelopment(thread)?.title ?? thread.titles.last?.text ?? "Untitled story"
     }
 
     private func latestDevelopment(_ thread: StoryThread) -> Development? {
@@ -72,7 +86,7 @@ struct StoryFileView: View {
             if let status = development?.status ?? thread.points.last?.status {
                 StatusTag(status: status)
             }
-            Text(development?.title ?? thread.titles.last?.text ?? "Untitled story")
+            Text(title(thread))
                 .font(.mtsTitle)
                 .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)

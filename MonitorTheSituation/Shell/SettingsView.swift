@@ -13,6 +13,11 @@ struct SettingsView: View {
                     entry("Theme and colors", symbol: "paintpalette", sheet: .themes)
                     entry("Alerts", symbol: "bell", sheet: .alerts)
                 }
+                Section("Widgets") {
+                    Text("Touch and hold your Home Screen or Lock Screen to add a board as a widget. To pick another board, touch and hold the widget and choose Edit.")
+                        .font(.mtsBody)
+                }
+                .textCase(nil)
                 Section("Analysis") {
                     Toggle("Write analysis with the on-device model", isOn: $useModelAnalysis)
                         .tint(Theme.accentMark)

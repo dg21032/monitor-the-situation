@@ -63,6 +63,13 @@ enum WorldMarkets {
     ]
     #endif
 
+    static func isYield(_ symbol: String) -> Bool {
+        groups.contains { (group: Group) -> Bool in group.isYield && group.entries.contains { $0.symbol == symbol } }
+    }
+
+    /// "+1.25%", or basis points for a yield, where a percent of a percent would mislead.
+    static func changeText(_ quote: Quote) -> String { WorldFormat.change(quote, isYield: isYield(quote.symbol)) }
+
     static func name(_ symbol: String) -> String? {
         groups.lazy.flatMap(\.entries).first { $0.symbol == symbol }?.name
     }

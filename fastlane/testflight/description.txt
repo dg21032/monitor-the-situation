@@ -1,4 +1,4 @@
-Monitor The Situation puts everything you follow on one screen, then tells you what changed.
+Situational Awareness Boards puts everything you follow on one screen, then tells you what changed.
 
 Build a board for each topic and fill it with tiles: news, a situation tracker, charts, a watchlist, an economic calendar, a hazard map, and live ships and planes around straits such as Hormuz. After each update a short brief says what's new, growing or fading.
 

@@ -1,0 +1,104 @@
+import AppIntents
+import SwiftUI
+import WidgetKit
+
+struct WidgetBoard: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Board"
+    static let defaultQuery = WidgetBoardQuery()
+
+    let id: UUID
+    let name: String
+
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+}
+
+struct WidgetBoardQuery: EntityQuery {
+    func entities(for identifiers: [UUID]) async throws -> [WidgetBoard] {
+        all().filter { identifiers.contains($0.id) }
+    }
+
+    func suggestedEntities() async throws -> [WidgetBoard] { all() }
+
+    func defaultResult() async -> WidgetBoard? { all().first }
+
+    private func all() -> [WidgetBoard] {
+        (SharedBox.load()?.boards ?? []).map { WidgetBoard(id: $0.id, name: $0.name) }
+    }
+}
+
+struct ChooseBoardIntent: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Choose board"
+    static let description = IntentDescription("Pick the board this widget shows.")
+
+    @Parameter(title: "Board")
+    var board: WidgetBoard?
+}
+
+struct BoardTimelineEntry: TimelineEntry {
+    let date: Date
+    let board: WidgetBook.Entry?
+    let book: WidgetBook
+}
+
+struct BoardProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> BoardTimelineEntry {
+        BoardTimelineEntry(date: .now, board: WidgetBook.sample.boards.first, book: .sample)
+    }
+
+    func snapshot(for configuration: ChooseBoardIntent, in context: Context) async -> BoardTimelineEntry {
+        entry(configuration, fallback: context.isPreview)
+    }
+
+    /// The app asks for a reload whenever a board changes, so there is only one entry.
+    func timeline(for configuration: ChooseBoardIntent, in context: Context) async -> Timeline<BoardTimelineEntry> {
+        Timeline(entries: [entry(configuration, fallback: false)], policy: .after(.now.addingTimeInterval(60 * 60)))
+    }
+
+    private func entry(_ configuration: ChooseBoardIntent, fallback: Bool) -> BoardTimelineEntry {
+        guard let book = SharedBox.load(), !book.boards.isEmpty else {
+            return BoardTimelineEntry(date: .now, board: fallback ? WidgetBook.sample.boards.first : nil, book: .sample)
+        }
+        return BoardTimelineEntry(date: .now, board: book.board(configuration.board?.id), book: book)
+    }
+}
+
+private struct BoardWidgetBody: View {
+    let entry: BoardTimelineEntry
+    @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var scheme
+
+    private var paint: WidgetBook.Paint {
+        switch entry.book.appearance {
+        case "light": entry.book.light
+        case "system": scheme == .dark ? entry.book.dark : entry.book.light
+        default: entry.book.dark
+        }
+    }
+
+    var body: some View {
+        BoardWidgetView(entry: entry.board, paint: paint, family: family)
+            .widgetURL(entry.board?.url)
+            .containerBackground(for: .widget) {
+                let hex = paint.background
+                Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+            }
+    }
+}
+
+struct BoardWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "board", intent: ChooseBoardIntent.self, provider: BoardProvider()) { entry in
+            BoardWidgetBody(entry: entry)
+        }
+        .configurationDisplayName("Board")
+        .description("The latest from one of your boards.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryInline, .accessoryCircular, .accessoryRectangular])
+    }
+}
+
+@main
+struct MonitorWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        BoardWidget()
+    }
+}

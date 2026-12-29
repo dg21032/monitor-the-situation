@@ -14,6 +14,14 @@ struct RootView: View {
     @AppStorage("hasSeenIntro") private var hasSeenIntro = false
 
     var body: some View {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "widgets") { WidgetGallery() } else { main }
+        #else
+        main
+        #endif
+    }
+
+    private var main: some View {
         content
             .onChange(of: AppRouter.shared.requestedBoardID, initial: true) { _, id in
                 openRequested(id)

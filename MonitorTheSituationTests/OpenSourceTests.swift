@@ -74,6 +74,21 @@ final class OpenSourceTests: XCTestCase {
         XCTAssertEqual(total, 4, "Two tries, then no more while it is blocked")
     }
 
+    func testYieldChangeIsInBasisPoints() {
+        let quote = Quote(symbol: "^TNX", name: "10-year", price: 5.04, previousClose: 4.14, asOf: .now)
+        XCTAssertEqual(WorldMarkets.changeText(quote), "+90.0 bp")
+        let stock = Quote(symbol: "AAPL", name: "Apple", price: 101, previousClose: 100, asOf: .now)
+        XCTAssertEqual(WorldMarkets.changeText(stock), "+1.00%")
+    }
+
+    func testWidgetBookRoundTrip() throws {
+        let book = WidgetBook.sample
+        let copy = try JSONDecoder().decode(WidgetBook.self, from: JSONEncoder().encode(book))
+        XCTAssertEqual(copy, book)
+        XCTAssertEqual(book.board(UUID())?.code, "STR", "A deleted board falls back to the first")
+        XCTAssertEqual(book.boards.first?.url?.host(), "board")
+    }
+
     func testStockSearchDecoding() throws {
         let json = #"{"count":1,"result":[{"description":"APPLE INC","symbol":"AAPL","type":"Common Stock"}]}"#
         XCTAssertEqual(try FinnhubClient.decodeSearch(Data(json.utf8)), [SymbolMatch(symbol: "AAPL", name: "Apple Inc", exchange: "US", kind: "Equity")])
