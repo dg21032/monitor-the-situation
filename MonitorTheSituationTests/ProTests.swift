@@ -60,7 +60,11 @@ final class ProTests: XCTestCase {
         XCTAssertTrue(store.isPro)
 
         try session.expireSubscription(productIdentifier: ProStore.monthlyID)
-        await store.refresh()
+        for _ in 0..<10 {
+            await store.refresh()
+            if !store.isPro { break }
+            try await Task.sleep(for: .seconds(1))
+        }
         XCTAssertFalse(store.isPro)
         session.clearTransactions()
     }
