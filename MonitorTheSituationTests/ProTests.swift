@@ -31,8 +31,8 @@ final class ProTests: XCTestCase {
         XCTAssertNil(book.hasPro)
     }
 
-    /// Buys, ends and restores a subscription in Apple's local test store.
-    func testBuyingTurnsProOnAndExpiryTurnsItOff() async throws {
+    /// Buys and refunds a subscription in Apple's local test store.
+    func testBuyingTurnsProOnAndARefundTurnsItOff() async throws {
         let file = FileManager.default.temporaryDirectory.appending(path: "Pro.storekit")
         try Data(Self.products.utf8).write(to: file)
         let session = try SKTestSession(contentsOf: file)
@@ -59,16 +59,7 @@ final class ProTests: XCTestCase {
         XCTAssertNil(store.problem)
         XCTAssertTrue(store.isPro)
 
-        try session.expireSubscription(productIdentifier: ProStore.monthlyID)
-        for _ in 0..<10 {
-            await store.refresh()
-            if !store.isPro { break }
-            try await Task.sleep(for: .seconds(1))
-        }
-        let afterExpiry = await Self.records()
-        XCTAssertFalse(store.isPro, afterExpiry)
-
-        // A refund ends it as well.
+        // Ended with a refund, because the test store ignores expireSubscription during a free trial.
         for bought in session.allTransactions() { try session.refundTransaction(identifier: bought.identifier) }
         for _ in 0..<10 {
             await store.refresh()
