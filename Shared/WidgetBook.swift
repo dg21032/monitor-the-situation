@@ -68,7 +68,7 @@ struct WidgetBook: Codable, Equatable, Sendable {
               headline: "Rates held steady as central bank signals patience", newCount: 1, stories: [
                 Story(title: "Rates held steady as central bank signals patience", status: "New", outlets: 2, isMoving: true),
               ], figures: [
-                Figure(name: "10-year", value: "4.12", change: "+1.99%", direction: 1), Figure(name: "EUR/USD", value: "1.1742", change: "+0.46%", direction: 1),
+                Figure(name: "10-year", value: "4.12", change: "+8.0 bp", direction: 1), Figure(name: "EUR/USD", value: "1.1742", change: "+0.46%", direction: 1),
                 Figure(name: "USD/JPY", value: "154.20", change: "-0.52%", direction: -1),
               ], note: ""),
     ])
