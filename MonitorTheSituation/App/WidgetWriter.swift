@@ -36,7 +36,7 @@ final class WidgetWriter {
     }
 
     /// Ships and planes, or the strongest quake of the last day.
-    private func note(_ board: Board, state: BoardState, traffic: TrafficStore) -> String {
+    private func note(_ board: Board, state: FeedStore.BoardState, traffic: TrafficStore) -> String {
         if let module = board.modules.first(where: { $0.kind == .traffic }) {
             let region = module.trafficRegion
             let held = traffic.snapshot(region)
