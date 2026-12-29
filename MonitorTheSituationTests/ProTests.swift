@@ -65,8 +65,31 @@ final class ProTests: XCTestCase {
             if !store.isPro { break }
             try await Task.sleep(for: .seconds(1))
         }
-        XCTAssertFalse(store.isPro)
+        let afterExpiry = await Self.records()
+        XCTAssertFalse(store.isPro, afterExpiry)
+
+        // A refund ends it as well.
+        for bought in session.allTransactions() { try session.refundTransaction(identifier: bought.identifier) }
+        for _ in 0..<10 {
+            await store.refresh()
+            if !store.isPro { break }
+            try await Task.sleep(for: .seconds(1))
+        }
+        let afterRefund = await Self.records()
+        XCTAssertFalse(store.isPro, afterRefund)
         session.clearTransactions()
+    }
+
+    /// What Apple says is owned, for the failure message.
+    private static func records() async -> String {
+        var lines: [String] = ["now \(Date.now)"]
+        for await record in StoreKit.Transaction.currentEntitlements {
+            let owned = record.unsafePayloadValue
+            lines.append("\(owned.productID) bought \(owned.purchaseDate) ends \(String(describing: owned.expirationDate)) revoked \(String(describing: owned.revocationDate))")
+        }
+        let statuses = (try? await Product.SubscriptionInfo.status(for: "3A5B7C9D")) ?? []
+        for status in statuses { lines.append("state \(status.state.rawValue)") }
+        return lines.joined(separator: "; ")
     }
 
     private static func product(_ id: String, name: String, code: String, price: String, period: String) -> String {
