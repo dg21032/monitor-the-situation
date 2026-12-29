@@ -1,6 +1,3 @@
-BUILD OK 28s
+BUILD OK 19s
     |                                     `- warning: 'submit' was deprecated in iOS 27.0: Use -submitTaskRequest:completionHandler: (Swift: submitTaskRequest(_:completionHandler:), or 'try await submitTaskRequest(_:)') to capture all error conditions [#DeprecatedDeclaration]
 /Users/runner/work/monitor-the-situation/monitor-the-situation/MonitorTheSituation/App/MonitorTheSituationApp.swift:85:37: warning: 'submit' was deprecated in iOS 27.0: Use -submitTaskRequest:completionHandler: (Swift: submitTaskRequest(_:completionHandler:), or 'try await submitTaskRequest(_:)') to capture all error conditions [#DeprecatedDeclaration]
-** TEST EXECUTE SUCCEEDED **
-TESTS DONE 54s
-ALL DONE 321s
