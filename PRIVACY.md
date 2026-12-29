@@ -1,8 +1,8 @@
-# Monitor The Situation privacy policy
+# Situational Awareness Boards privacy policy
 
-Last updated December 28, 2026
+Last updated December 29, 2026
 
-Monitor The Situation has no account, no ads, no analytics and no server of its own. The developer receives nothing from the app.
+Situational Awareness Boards has no account, no ads, no analytics and no server of its own. The developer receives nothing from the app.
 
 ## What stays on your iPhone
 
@@ -16,8 +16,8 @@ Monitor The Situation has no account, no ads, no analytics and no server of its 
 
 To show live information, your iPhone asks the services listed in Settings directly. Each one can see your internet address, as any website can, and what was asked for:
 
-- **News:** news outlets get a request for their feed. The words you follow go to Google News, and to GDELT for coverage charts. When you open an article page, your iPhone loads that page from the outlet. Pictures load from wherever the outlet keeps them.
-- **Prices:** the symbols on your boards go to Yahoo Finance, or to Finnhub if you add a key. Amounts and costs are never sent.
+- **News:** each feed on your boards gets a request. The words you follow go to the GDELT Project, or to Google News in some test versions. When you open an article page, your iPhone loads that page from the outlet. Pictures load from wherever the outlet keeps them.
+- **Rates and prices:** yields come from the US Treasury and exchange rates from the European Central Bank. If you add a Finnhub key, the stock symbols you follow go to Finnhub. Some test versions get prices from Yahoo Finance, which receives the symbols on your boards. Amounts and costs are never sent.
 - **Company and calendar data:** the company you look up goes to the SEC. Release dates come from the Bureau of Labor Statistics, the Bureau of Economic Analysis and the Federal Reserve. If you add a contact email, it goes only to the SEC and the Bureau of Labor Statistics, which ask for one.
 - **Ships, planes and hazards:** the region you picked goes to Open Waters and adsb.lol. Hormuz counts come from Straits. Hazards come from USGS and NASA. The app never uses your own location.
 - **Maps:** Apple draws them. See [Apple's privacy policy](https://www.apple.com/legal/privacy/).
@@ -26,7 +26,7 @@ These services have their own privacy policies.
 
 ## Notifications and calendar
 
-Alerts are created on your iPhone. If you add a release date to your calendar, Apple's own form saves it, and the app can't read your calendar.
+Alerts are created on your iPhone. Widgets show headlines, prices and ship counts from your boards, also on the Lock Screen if you add one there. They never show holdings or notes. If you add a release date to your calendar, Apple's own form saves it, and the app can't read your calendar.
 
 ## Deleting your data
 

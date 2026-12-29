@@ -84,6 +84,7 @@ private struct WorldFooter: View {
     }
 
     private func text(now: Date) -> String {
+        if Edition.isStore { return "Daily figures from the US Treasury and the European Central Bank. For information only." }
         guard let oldest = dates.min() else { return "Prices may be delayed." }
         let age = Fmt.age(oldest, now: now)
         let fetched = age == "now" ? "Fetched just now." : "Fetched \(age) ago."

@@ -1,3 +1,4 @@
+#if !STORE_EDITION
 import Foundation
 
 /// Yahoo's chart endpoint by default. With a saved Finnhub key, US stock prices for 1D come from Finnhub.
@@ -5,16 +6,16 @@ struct MarketClient: QuoteProviding {
     var http: HTTP = .shared
 
     func quote(symbol: String, range: ChartRange) async throws -> Quote {
-        guard range == .day, Self.isPlainStock(symbol),
+        guard range == .day, FinnhubClient.isPlainStock(symbol),
               let token = KeychainStore.read(KeychainStore.finnhub), !token.isEmpty else {
             return try await yahooQuote(symbol: symbol, range: range)
         }
 
-        async let live = finnhubPrice(symbol: symbol, token: token)
+        async let live = finnhubPrice(symbol: symbol)
         do {
             var quote = try await yahooQuote(symbol: symbol, range: range)
             if let price = await live {
-                quote.price = price.current
+                quote.price = price.price
                 quote.previousClose = price.previousClose
             }
             return quote
@@ -22,8 +23,7 @@ struct MarketClient: QuoteProviding {
             throw CancellationError()
         } catch {
             guard let price = await live else { throw error }
-            return Quote(symbol: symbol, name: symbol, price: price.current,
-                         previousClose: price.previousClose, asOf: .now)
+            return price
         }
     }
 
@@ -33,16 +33,8 @@ struct MarketClient: QuoteProviding {
         return try Self.decodeYahoo(data, symbol: symbol, range: range)
     }
 
-    private func finnhubPrice(symbol: String, token: String) async -> FinnhubPrice? {
-        var components = URLComponents(string: "https://finnhub.io/api/v1/quote")
-        components?.queryItems = [URLQueryItem(name: "symbol", value: symbol.uppercased())]
-        guard let url = components?.url,
-              let data = try? await http.data(url, headers: ["X-Finnhub-Token": token]) else { return nil }
-        return try? Self.decodeFinnhub(data)
-    }
-
-    static func isPlainStock(_ symbol: String) -> Bool {
-        !symbol.isEmpty && symbol.allSatisfy { ($0.isASCII && $0.isLetter) || $0 == "." }
+    private func finnhubPrice(symbol: String) async -> Quote? {
+        try? await FinnhubClient(http: http).quote(symbol: symbol)
     }
 
     static func yahooURL(symbol: String, range: ChartRange) -> URL? {
@@ -98,27 +90,6 @@ struct MarketClient: QuoteProviding {
                             low: low, close: close, volume: volume)
         }
     }
-
-    static func decodeFinnhub(_ data: Data) throws -> FinnhubPrice {
-        guard let response = try? JSONDecoder().decode(FinnhubResponse.self, from: data) else {
-            throw ServiceError.decoding
-        }
-        // Unknown symbols come back as zeros.
-        guard let current = response.c, current > 0, let previous = response.pc, previous > 0 else {
-            throw ServiceError.noData
-        }
-        return FinnhubPrice(current: current, previousClose: previous)
-    }
-}
-
-struct FinnhubPrice: Equatable, Sendable {
-    var current: Double
-    var previousClose: Double
-}
-
-private struct FinnhubResponse: Decodable {
-    var c: Double?
-    var pc: Double?
 }
 
 private struct YahooResponse: Decodable {
@@ -146,3 +117,4 @@ private struct YahooResponse: Decodable {
     }
     var chart: Chart
 }
+#endif

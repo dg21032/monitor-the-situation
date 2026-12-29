@@ -1,4 +1,4 @@
-# Monitor The Situation: architecture and rules
+# Situational Awareness Boards: architecture and rules
 
 Native SwiftUI app for iPhone and iPhone Duo. Deployment target iOS 27.0, built with Xcode 27.1 (iOS 27.1 SDK).
 Swift 5 language mode. One app module plus a unit test target. No third-party packages.

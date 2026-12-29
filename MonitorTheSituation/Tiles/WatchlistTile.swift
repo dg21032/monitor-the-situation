@@ -133,7 +133,7 @@ private struct WatchlistRowView: View {
         if let quote {
             VStack(alignment: alignment, spacing: 1) {
                 Text(Fmt.price(quote.price)).font(.mtsFigure).foregroundStyle(Theme.ink)
-                Text(Fmt.percent(quote.changePercent)).font(.mtsData).foregroundStyle(Theme.change(quote.change))
+                Text(WorldMarkets.changeText(quote)).font(.mtsData).foregroundStyle(Theme.change(quote.change))
             }
             .lineLimit(1)
             .fixedSize()
@@ -144,7 +144,7 @@ private struct WatchlistRowView: View {
 
     private var spoken: String {
         guard let quote else { return "\(symbol), no data" }
-        return "\(quote.name), \(symbol), \(Fmt.price(quote.price)), \(Fmt.percent(quote.changePercent))"
+        return "\(quote.name), \(symbol), \(Fmt.price(quote.price)), \(WorldMarkets.changeText(quote))"
     }
 }
 

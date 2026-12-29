@@ -66,7 +66,7 @@ Size: S is under 250 lines, M is 250 to 600, L is more.
 - **Sees:** One board's headline, status and report time.
 - **Why:** A glance.
 - **Touches:** new widget target; `DiskStore` location; signing.
-- **Limit:** Needs an App Group and a data migration. iOS limits widget updates. Do it after feature 6, or it will show old news.
+- **Limit:** iOS limits widget updates, so a widget can be an hour or more behind. Built: the app shares what widgets show through one keychain item.
 
 ## Not worth doing
 

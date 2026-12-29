@@ -1,11 +1,12 @@
 #!/bin/bash
 # App Store pictures with sample data, in $1/<display type>/. Run by mac_session.sh for commits marked [store].
 to=$1; hinge=$2; APP=com.dg21032.monitorthesituation
+mkdir -p "$to"
 start() {
   id=$(xcrun simctl list devices available | grep -E "^ *$1 \(" | tail -1 | grep -oE '[0-9A-F-]{36}')
   xcrun simctl list devices booted | grep -q "$id" || { xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b > /dev/null; }
   xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
-  xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/MonitorTheSituation.app
+  xcrun simctl install "$id" build-store/Build/Products/Debug-iphonesimulator/MonitorTheSituation.app
 }
 take() { # display type, name, launch arguments
   local kind=$1 name=$2; shift 2; mkdir -p "$to/$kind"
@@ -15,21 +16,26 @@ take() { # display type, name, launch arguments
   sips -s format jpeg -s formatOptions 95 /tmp/shot.png --out "$to/$kind/$name.jpg" > /dev/null
 }
 start "iPhone 17"; P=APP_IPHONE_61
-take $P 1-situation -board STR
-take $P 2-brief -board STR -brief YES
-take $P 3-ships -board STR -module traffic
+# Two with live data first, to see that the open sources answer. These go beside the ordinary pictures.
+for b in STR MKT FAV; do
+  xcrun simctl launch --terminate-running-process "$id" $APP -skipIntro YES -board $b > /dev/null; sleep 40
+  xcrun simctl io "$id" screenshot "$to/../shots/live-$b.png" > /dev/null 2>&1
+done
+take $P 1-ships -board STR -module traffic
+take $P 2-situation -board STR
+take $P 3-brief -board STR -brief YES
 take $P 4-markets -board MKT
 take $P 5-article -board STR -article YES
-take $P 6-world -board MKT -module world
+take $P 6-rates -board MKT -module world
 take $P 7-hazards -board NAT -module hazards
 take $P 8-theme -board MKT -theme dune
 xcrun simctl shutdown "$id"
 start "iPhone Duo"; P=APP_IPHONE_DUO
-take $P 1-closed-situation -board STR
-take $P 2-closed-ships -board STR -module traffic
+take $P 1-closed-ships -board STR -module traffic
+take $P 2-closed-situation -board STR
 HINGE_DEVICE=$id "$hinge/bin/hinge" open --wait > /dev/null; HINGE_DEVICE=$id "$hinge/bin/hinge" orient portrait > /dev/null; sleep 3
-take $P 3-open-situation -board STR
-take $P 4-open-ships -board STR -module traffic
+take $P 3-open-ships -board STR -module traffic
+take $P 4-open-situation -board STR
 take $P 5-open-markets -board MKT
 take $P 6-open-article -board STR -article YES
 HINGE_DEVICE=$id "$hinge/bin/hinge" close --wait > /dev/null

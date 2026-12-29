@@ -8,6 +8,9 @@ struct FeedClient: FeedProviding {
         return try RSSParser.parse(data, source: source)
     }
 
+    #if STORE_EDITION
+    func search(_ query: String) async throws -> [SignalItem] { try await GDELTSearch.shared.search(query) }
+    #else
     func search(_ query: String) async throws -> [SignalItem] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
@@ -31,4 +34,5 @@ struct FeedClient: FeedProviding {
         components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         return components.url
     }
+    #endif
 }

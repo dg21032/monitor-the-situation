@@ -92,7 +92,7 @@ struct ModuleEditorView: View {
     private var rangeSection: some View {
         Section("Range") {
             Picker("Range", selection: $module.config.range) {
-                ForEach(ChartRange.allCases) { range in
+                ForEach(ChartRange.offered) { range in
                     Text(range.rawValue).tag(range)
                 }
             }

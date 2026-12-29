@@ -169,11 +169,14 @@ final class FeedStore {
         }
         // A board with nothing to fetch is up to date. One where every fetch failed is not, and tries again in a minute.
         let isUpdated = succeeded || !failed
-        attemptedAt[board.id] = isUpdated ? .now : Date.now.addingTimeInterval(60 - Double(board.refreshMinutes) * 60)
+        let isPartial = retrySoon.remove(board.id) != nil
+        attemptedAt[board.id] = isUpdated && !isPartial ? .now : Date.now.addingTimeInterval(60 - Double(board.refreshMinutes) * 60)
         await fileReport(for: board, isUpdated: isUpdated)
     }
 
     private var pending: [UUID: [UUID: [SignalItem]]] = [:]
+    /// Boards whose news search was refused, so they are refreshed again in a minute.
+    private var retrySoon: Set<UUID> = []
 
     /// True when the module fetched something, false when its fetch failed, nil when it had nothing to fetch.
     private func load(_ module: Module, on board: Board) async -> Bool? {
@@ -206,7 +209,7 @@ final class FeedStore {
                 outcome = hasSources(module) ? true : nil
             case .situation:
                 if !module.config.query.isEmpty {
-                    collect(try await feeds.search(module.config.query), module, board)
+                    collect(try await searchStories(module.config.query, for: board.id), module, board)
                     outcome = true
                 }
             case .hazards:
@@ -228,8 +231,32 @@ final class FeedStore {
         return outcome
     }
 
+    /// The store edition searches one index, so matching stories from the user's own feeds and the agencies are added.
+    private func searchStories(_ query: String, for boardID: UUID) async throws -> [SignalItem] {
+        guard Edition.isStore else { return try await feeds.search(query) }
+        let terms = Self.terms(in: query)
+        async let found = feeds.search(query)
+        let own = ((try? await loadSources(library.sources.map(\.id))) ?? []).filter { (item: SignalItem) -> Bool in
+            // Agencies keep years of releases in their feeds.
+            item.publishedAt > Date.now.addingTimeInterval(-7 * 86_400) && Self.matches(item, terms)
+        }
+        do {
+            return try await found + own
+        } catch {
+            retrySoon.insert(boardID)
+            if own.isEmpty { throw error }
+            return own
+        }
+    }
+
+    private func sources(_ ids: [String]) -> [FeedSource] {
+        let named = ids.compactMap { library.source($0) }
+        guard ids.contains(SourceCatalog.allCustom) else { return named }
+        return named + library.customSources.filter { (source: FeedSource) -> Bool in !ids.contains(source.id) }
+    }
+
     private func hasSources(_ module: Module) -> Bool {
-        module.config.sourceIDs.contains { library.source($0) != nil }
+        !sources(module.config.sourceIDs).isEmpty
     }
 
     private func volumeRefused(_ query: String, _ moduleID: UUID, until: Date) {
@@ -323,7 +350,7 @@ final class FeedStore {
         var failure: Error?
         var succeeded = false
         let feeds = self.feeds
-        let wanted = ids.compactMap { library.source($0) }
+        let wanted = sources(ids)
         await withTaskGroup(of: Result<[SignalItem], Error>.self) { group in
             for source in wanted {
                 group.addTask {

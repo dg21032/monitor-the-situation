@@ -82,6 +82,26 @@ struct HazardsDetail: View {
 
     var body: some View {
         let items = feed.items(for: module, on: board)
+        VStack(alignment: .leading, spacing: 0) {
+            notify
+            Hairline()
+            events(items)
+        }
+    }
+
+    private var notify: some View {
+        VStack(alignment: .leading, spacing: Theme.gap) {
+            Text("Earthquakes of magnitude 6 or more")
+                .font(.mtsCaption)
+                .foregroundStyle(Theme.muted)
+                .accessibilityHidden(true)
+            NotifyButton(condition: .quake(magnitude: 6), about: "earthquakes of magnitude 6 or more")
+        }
+        .padding(.horizontal, Theme.gutter)
+        .padding(.vertical, Theme.gap)
+    }
+
+    @ViewBuilder private func events(_ items: [SignalItem]) -> some View {
         if items.isEmpty {
             TileMessage(text: TileText.waiting)
         } else {

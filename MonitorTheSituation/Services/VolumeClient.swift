@@ -8,7 +8,8 @@ struct VolumeClient: VolumeProviding {
         let converted = Self.gdeltQuery(query)
         guard !converted.isEmpty else { throw ServiceError.noData }
         guard let url = Self.url(for: converted) else { throw ServiceError.badURL }
-        let data = try await http.data(url)
+        let http = self.http
+        let data = try await GDELTGate.shared.data { try await http.data(url, timeout: 40) }
         return try Self.decode(data)
     }
 

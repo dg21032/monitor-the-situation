@@ -1,6 +1,6 @@
-Monitor The Situation puts everything you follow on one screen, then tells you what changed.
+Situational Awareness Boards puts everything you follow on one screen, then tells you what changed.
 
-Build a board for each topic: markets, a strait, a storm, your industry. Fill it with tiles, switch between boards, or focus on one.
+Build a board for each topic: a strait, a storm, the economy, your industry. Fill it with tiles, switch between boards, or focus on one.
 
 A BRIEF, NOT A FEED
 • After each update, a short report says what's new, what's growing and what's fading
@@ -8,19 +8,22 @@ A BRIEF, NOT A FEED
 • Open a story to see which outlets carried it and when
 • Tap an article for a short summary written on your iPhone
 
-MARKETS
-• Charts, a watchlist, world markets, side-by-side comparison and your portfolio
-• Company pages with financials and filings from the SEC
-• US data releases and Fed dates, which you can add to your calendar
-
 SHIPS, PLANES AND HAZARDS
 • Live ship and plane positions around straits and canals such as Hormuz, Suez and Panama
 • See tankers at a glance, with flag, size, speed and destination
 • Earthquakes and natural events on a map
 
+MARKETS AND THE ECONOMY
+• Daily US Treasury yields and exchange rates, with charts
+• US data releases and Fed dates, which you can add to your calendar
+• Company pages with financials and filings from the SEC
+• US stock prices, a watchlist and your portfolio, with your own free Finnhub key
+
 MAKE IT YOURS
-• Follow any topic you can search for, and add your own RSS feeds
-• Set alerts for prices, words and growing stories
+• Follow any topic, searched in the GDELT Project's open index of world news
+• Add the RSS feeds of the outlets you read. News from US agencies such as NASA and NOAA is built in
+• Put boards on your Home Screen and Lock Screen as widgets
+• Get notified about a board, a story, a strong earthquake, strange ship traffic, prices or a word
 • Choose from several themes, accent colors, spacing and number styles
 • Jump anywhere with the command bar, or use a keyboard
 
@@ -32,7 +35,7 @@ There's no account, no ads and no tracking. Your boards, holdings and notes stay
 
 GOOD TO KNOW
 • Summaries need Apple Intelligence. An AI on your iPhone writes them, so they can get things wrong
-• Prices may be delayed. Nothing here is investment advice
+• Rates are daily and prices may be delayed. Nothing here is investment advice
 • Ship and plane positions come from volunteer receivers, so gaps are normal. Don't use them for navigation or safety
 • Company data and some release dates need a contact email, which the app sends only to the agencies that ask for it
 

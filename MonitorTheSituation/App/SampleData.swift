@@ -54,7 +54,7 @@ enum SampleData {
 
     static func name(_ symbol: String) -> String {
         let companies = ["NVDA": "NVIDIA", "AAPL": "Apple", "MSFT": "Microsoft"]
-        return companies[symbol] ?? WorldMarkets.groups.flatMap(\.entries).first { $0.symbol == symbol }?.name ?? symbol
+        return companies[symbol] ?? WorldMarkets.name(symbol) ?? symbol
     }
 
     static let prices: [String: Double] = [
@@ -62,6 +62,7 @@ enum SampleData {
         "^FCHI": 8210, "^STOXX50E": 5760, "^N225": 50_900, "^HSI": 26_100, "000001.SS": 3920, "^KS11": 4120, "^NSEI": 26_300, "^AXJO": 8790,
         "^IRX": 3.52, "^FVX": 3.71, "^TNX": 4.12, "^TYX": 4.78, "DX-Y.NYB": 98.4, "EURUSD=X": 1.1742, "GBPUSD=X": 1.3388, "USDJPY=X": 154.2,
         "USDCNY=X": 7.04, "CL=F": 71.3, "BZ=F": 74.9, "NG=F": 4.02, "GC=F": 4310, "SI=F": 62.4, "HG=F": 5.31, "^VIX": 15.2, "BTC-USD": 96_400,
+        "UST2Y": 3.58, "USDCAD=X": 1.3712, "USDMXN=X": 18.04, "USDINR=X": 88.7, "AUDUSD=X": 0.6622, "EURGBP=X": 0.8771, "EURCHF=X": 0.9312, "EURJPY=X": 181.1,
         "ETH-USD": 3380, "NVDA": 188.4, "AAPL": 274.1, "MSFT": 486.9,
     ]
 }

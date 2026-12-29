@@ -13,14 +13,20 @@ struct SettingsView: View {
                     entry("Theme and colors", symbol: "paintpalette", sheet: .themes)
                     entry("Alerts", symbol: "bell", sheet: .alerts)
                 }
+                Section("Widgets") {
+                    Text("Touch and hold your Home Screen or Lock Screen to add a board as a widget. To pick another board, touch and hold the widget and choose Edit.")
+                        .font(.mtsBody)
+                }
+                .textCase(nil)
                 Section("Analysis") {
                     Toggle("Write analysis with the on-device model", isOn: $useModelAnalysis)
                         .tint(Theme.accentMark)
                 }
                 .textCase(nil)
+                if Edition.isStore { CustomSourcesSection() }
                 ContactSection()
                 PriceKeySection()
-                CustomSourcesSection()
+                if !Edition.isStore { CustomSourcesSection() }
                 outletSection
                 AboutSection()
             }
@@ -60,7 +66,7 @@ struct SettingsView: View {
     }
 
     private var outletSection: some View {
-        Section("Built-in outlets") {
+        Section(Edition.isStore ? "Built-in sources" : "Built-in outlets") {
             ForEach(SourceCatalog.builtIn) { source in
                 LabeledContent(source.name, value: source.category.rawValue)
             }
@@ -107,7 +113,7 @@ private struct PriceKeySection: View {
 
     var body: some View {
         Section {
-            SecureField("Finnhub key (optional)", text: $key)
+            SecureField(Edition.isStore ? "Finnhub key" : "Finnhub key (optional)", text: $key)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .onSubmit { save() }
@@ -121,7 +127,11 @@ private struct PriceKeySection: View {
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if hasKey { Text("A key is saved.") }
+                #if STORE_EDITION
+                Text("US stock prices need your own free key from finnhub.io. Rates and currencies work without one.")
+                #else
                 Text("Without a key, prices come from an unofficial Yahoo feed that can lag or stop.")
+                #endif
                 Text("Prices may be delayed. Not investment advice.")
             }
         }
@@ -216,22 +226,31 @@ private struct DataSource: Identifiable {
 }
 
 private struct AboutSection: View {
-    private static let sources: [DataSource] = [
-        DataSource("Yahoo Finance", "Prices and symbol search", "https://finance.yahoo.com"),
+    private static let sources: [DataSource] = editionSources + [
         DataSource("Finnhub", "US stock prices, with your key", "https://finnhub.io"),
         DataSource("SEC EDGAR", "Company filings", "https://www.sec.gov/edgar"),
-        DataSource("Google News", "Story search", "https://news.google.com"),
         DataSource("USGS", "Earthquakes", "https://earthquake.usgs.gov"),
         DataSource("NASA EONET", "Natural events", "https://eonet.gsfc.nasa.gov"),
         DataSource("adsb.lol", "Aircraft positions, open data under the ODbL 1.0 license", "https://adsb.lol"),
         DataSource("Open Waters AIS", "Ship positions, with AISHub and volunteer receivers", "https://openwaters.io/ais/"),
         DataSource("IMF PortWatch", "Daily ships through Hormuz, with UN Global Platform", "https://portwatch.imf.org"),
         DataSource("Straits", "Republishes the PortWatch counts", "https://straits.live"),
-        DataSource("GDELT", "Coverage volume", "https://www.gdeltproject.org"),
+        DataSource("GDELT Project", Edition.isStore ? "Story search and coverage volume" : "Coverage volume", "https://www.gdeltproject.org"),
         DataSource("Bureau of Labor Statistics", "Economic calendar", "https://www.bls.gov"),
         DataSource("Bureau of Economic Analysis", "Economic calendar", "https://www.bea.gov"),
         DataSource("Federal Reserve", "Meeting dates", "https://www.federalreserve.gov"),
     ]
+    #if STORE_EDITION
+    private static let editionSources = [
+        DataSource("US Treasury", "Daily yields", "https://home.treasury.gov"),
+        DataSource("European Central Bank", "Daily reference exchange rates", "https://www.ecb.europa.eu"),
+    ]
+    #else
+    private static let editionSources = [
+        DataSource("Yahoo Finance", "Prices and symbol search", "https://finance.yahoo.com"),
+        DataSource("Google News", "Story search", "https://news.google.com"),
+    ]
+    #endif
     private static let projectPage = URL(string: "https://github.com/dg21032/monitor-the-situation")!
 
     var body: some View {

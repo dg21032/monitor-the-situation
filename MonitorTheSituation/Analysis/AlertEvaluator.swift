@@ -34,7 +34,14 @@ struct AlertEvaluator {
         var report: SitRep?
         var isFirstLoad = false
         var now: Date = .now
+        /// The board's story threads.
+        var threads: [StoryThread] = []
+        /// Findings per region id, for the regions that traffic rules name.
+        var traffic: [String: [TrafficFinding]] = [:]
     }
+
+    /// What traffic shows this soon after a rule is made was already there to see.
+    static let settleTime: TimeInterval = 10 * 60
 
     struct Output {
         var hits: [AlertHit]
@@ -55,6 +62,14 @@ struct AlertEvaluator {
                 storyReach(rule, boardID: boardID, outlets: outlets, input: input, output: &output)
             case .mention(let boardID, let term):
                 mention(rule, boardID: boardID, term: term, input: input, output: &output)
+            case .boardUpdate(let boardID):
+                boardUpdate(rule, boardID: boardID, input: input, output: &output)
+            case .story(let boardID, let storyID, let title):
+                story(rule, boardID: boardID, storyID: storyID, title: title, input: input, output: &output)
+            case .quake(let magnitude):
+                quake(rule, magnitude: magnitude, input: input, output: &output)
+            case .traffic(let regionID):
+                traffic(rule, regionID: regionID, input: input, output: &output)
             }
         }
         return output
@@ -134,6 +149,97 @@ struct AlertEvaluator {
             output.hits.append(AlertHit(ruleID: rule.id, title: development.title,
                                         detail: "Carried by \(development.sourceNames.count) outlets on \(board.name).",
                                         date: input.now, boardID: board.id, url: url))
+        }
+    }
+
+    private static func boardUpdate(_ rule: AlertRule, boardID: UUID, input: Input, output: inout Output) {
+        guard let board = input.board, board.id == boardID, !input.isFirstLoad,
+              let report = input.report, report.createdAt >= rule.createdAt else { return }
+        let prefix = "\(rule.id.uuidString)|update|"
+        let found = report.developments.filter { (development: Development) -> Bool in
+            guard development.status == .new || development.status == .escalating,
+                  development.latestAt >= rule.createdAt else { return false }
+            // A story keeps its old ids in its thread, so a new id is not a new story.
+            let thread = input.threads.first { (thread: StoryThread) -> Bool in thread.aliases.contains(development.id) }
+            let ids: [String] = (thread?.aliases ?? []) + [development.id]
+            return !ids.contains { (id: String) -> Bool in output.memory.hasFired(prefix + id) }
+        }
+        guard let top = found.first else { return }
+        for development in found { output.memory.record(prefix + development.id) }
+        let count = found.count == 1 ? "1 new story" : "\(found.count) new stories"
+        let url = input.items.first { top.itemIDs.contains($0.id) && $0.url != nil }?.url
+        output.hits.append(AlertHit(ruleID: rule.id, title: "\(board.name): \(count)", detail: top.title,
+                                    date: input.now, boardID: board.id, url: url))
+    }
+
+    private static func story(_ rule: AlertRule, boardID: UUID, storyID: String, title: String,
+                              input: Input, output: inout Output) {
+        guard let board = input.board, board.id == boardID, !input.isFirstLoad,
+              let report = input.report, report.createdAt >= rule.createdAt,
+              let thread = input.threads.first(where: { $0.aliases.contains(storyID) }),
+              let latest = thread.points.last else { return }
+
+        // Grown since the last time told, or since the rule was made.
+        let countPrefix = "\(rule.id.uuidString)|story|"
+        let told: Int = output.memory.fired.compactMap { (key: String) -> Int? in
+            key.hasPrefix(countPrefix) ? Int(key.dropFirst(countPrefix.count)) : nil
+        }.max() ?? 0
+        let atStart: Int = thread.point(at: rule.createdAt)?.outletCount
+            ?? thread.points.first?.outletCount ?? latest.outletCount
+        let hasGrown = latest.outletCount - max(atStart, told) >= 2
+
+        // Where the present run of escalating points began.
+        var runStart: Date?
+        for point in thread.points.reversed() {
+            guard point.status == .escalating else { break }
+            runStart = point.date
+        }
+        let runKey: String? = runStart.map { (date: Date) -> String in
+            "\(rule.id.uuidString)|escalating|\(Int(date.timeIntervalSince1970))"
+        }
+        var hasTurned = false
+        if let runStart, let runKey {
+            hasTurned = runStart > rule.createdAt && !output.memory.hasFired(runKey)
+        }
+        guard hasGrown || hasTurned else { return }
+
+        if let runKey, !output.memory.hasFired(runKey) { output.memory.record(runKey) }
+        output.memory.record(countPrefix + String(latest.outletCount))
+        let carried = "carried by \(latest.outletCount) outlets on \(board.name)."
+        let detail = hasTurned ? "Now escalating, \(carried)" : "Now \(carried)"
+        output.hits.append(AlertHit(ruleID: rule.id, title: title, detail: detail,
+                                    date: input.now, boardID: board.id, url: thread.outlets.last?.url))
+    }
+
+    // MARK: Hazards and traffic
+
+    private static func quake(_ rule: AlertRule, magnitude: Double, input: Input, output: inout Output) {
+        guard let board = input.board, !input.isFirstLoad,
+              board.modules.contains(where: { $0.kind == .hazards }) else { return }
+        for item in input.items where item.kind == .hazard && item.publishedAt >= rule.createdAt {
+            guard let size = item.magnitude, size >= magnitude else { continue }
+            let key = "\(rule.id.uuidString)|quake|\(item.id)"
+            guard !output.memory.hasFired(key) else { continue }
+            output.memory.record(key)
+            output.hits.append(AlertHit(ruleID: rule.id, title: String(format: "M %.1f earthquake", size),
+                                        detail: item.title, date: input.now, boardID: board.id, url: item.url))
+        }
+    }
+
+    private static func traffic(_ rule: AlertRule, regionID: String, input: Input, output: inout Output) {
+        let name = TrafficRegion.preset(regionID)?.name ?? "Traffic"
+        let isSettling = input.now.timeIntervalSince(rule.createdAt) < settleTime
+        let shown = input.board.flatMap { (board: Board) -> UUID? in
+            board.modules.contains { $0.kind == .traffic && $0.config.query == regionID } ? board.id : nil
+        }
+        // Daily crossings are a week old and can stay unusual for months, so they are left to the map.
+        for finding in input.traffic[regionID] ?? [] where finding.isUnusual && finding.id != "transits" {
+            let key = "\(rule.id.uuidString)|traffic|\(finding.id)|\(dayKey(input.now))"
+            guard !output.memory.hasFired(key) else { continue }
+            output.memory.record(key)
+            guard !isSettling else { continue }
+            output.hits.append(AlertHit(ruleID: rule.id, title: "\(name): unusual traffic", detail: finding.text,
+                                        date: input.now, boardID: shown))
         }
     }
 

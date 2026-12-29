@@ -83,7 +83,7 @@ struct CompanyView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var range: ChartRange = .day
+    @State private var range: ChartRange = Edition.isStore ? .month : .day
     @State private var chartError: String? = nil
 
     init(symbol: String) {
@@ -241,7 +241,7 @@ struct CompanyView: View {
 
     private var rangeButtons: some View {
         HStack(spacing: Theme.gap) {
-            ForEach(ChartRange.allCases) { (option: ChartRange) in
+            ForEach(ChartRange.offered) { (option: ChartRange) in
                 Button(option.rawValue) { range = option }
                     .buttonStyle(SquareButtonStyle(isOn: option == range))
                     .accessibilityAddTraits(option == range ? .isSelected : [])

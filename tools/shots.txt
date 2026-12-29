@@ -1,2 +1,7 @@
-sample-strait 14 -sample YES -board STR
-sample-ships 14 -sample YES -board STR -module traffic
+widgets 6 -widgets YES
+alerts 6 -board STR -sheet alerts
+traffic 18 -board STR -module traffic
+story 14 -sample YES -board STR -story YES
+@fold open
+widgets-open 6 -widgets YES
+@fold close

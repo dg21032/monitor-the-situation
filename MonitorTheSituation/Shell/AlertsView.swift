@@ -3,7 +3,7 @@ import UIKit
 
 /// The kinds of alert, in the words shown in the form.
 enum AlertKind: String, CaseIterable, Identifiable {
-    case above, below, move, reach, word
+    case above, below, move, reach, word, news, traffic, quake
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -12,6 +12,9 @@ enum AlertKind: String, CaseIterable, Identifiable {
         case .move: "Moves in a day"
         case .reach: "Story reaches"
         case .word: "Word appears"
+        case .news: "Board has news"
+        case .traffic: "Strange ship or plane traffic"
+        case .quake: "Earthquake at least"
         }
     }
     var needsSymbol: Bool { self == .above || self == .below || self == .move }
@@ -25,6 +28,8 @@ struct AlertDraft {
     var outlets = 3
     var term = ""
     var boardID: UUID?
+    var regionID = TrafficRegion.all[0].id
+    var magnitude = 6.0
 
     var cleanSymbol: String { symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }
     private var cleanTerm: String { term.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -51,6 +56,7 @@ struct AlertDraft {
             }
         }
         if kind == .word && FeedStore.terms(in: cleanTerm).isEmpty { return "Enter a word or phrase." }
+        if kind == .news && boardID == nil { return "Choose a board." }
         return nil
     }
 
@@ -62,6 +68,9 @@ struct AlertDraft {
         case .move: return Self.value(number).map { .dayMove(symbol: cleanSymbol, percent: $0) }
         case .reach: return .storyReach(boardID: boardID, outlets: outlets)
         case .word: return .mention(boardID: boardID, term: cleanTerm)
+        case .news: return boardID.map { .boardUpdate(boardID: $0) }
+        case .traffic: return .traffic(regionID: regionID)
+        case .quake: return .quake(magnitude: magnitude)
         }
     }
 }
@@ -79,6 +88,15 @@ enum AlertWording {
             return "Tells you when a story on \(name(boardID, boards)) is carried by \(outlets) or more outlets."
         case .mention(let boardID, let term):
             return "Tells you when a new item on \(name(boardID, boards)) mentions \(term)."
+        case .boardUpdate(let boardID):
+            return "Tells you when \(name(boardID, boards)) has new or escalating stories."
+        case .story(let boardID, _, let title):
+            return "Tells you when \"\(title)\" on \(name(boardID, boards)) gains 2 or more outlets or starts escalating."
+        case .quake(let magnitude):
+            return "Tells you about new earthquakes of magnitude \(magnitude.formatted()) or more, from boards with a hazard map."
+        case .traffic(let regionID):
+            let region = TrafficRegion.preset(regionID)?.name ?? "an unknown area"
+            return "Tells you when ship or plane traffic around \(region) looks unusual. Once a day for each finding."
         }
     }
 
@@ -117,12 +135,7 @@ struct AlertsView: View {
             if phase == .active { Task { await alerts.refreshPermission() } }
         }
         .onDisappear { alerts.markRead() }
-        .alert("Allow notifications?", isPresented: $isExplaining) {
-            Button("Continue") { Task { await alerts.requestPermission() } }
-            Button("Not now", role: .cancel) {}
-        } message: {
-            Text("Monitor uses notifications only to tell you when one of your alerts is met.")
-        }
+        .notificationPrompts(isExplaining: $isExplaining)
     }
 
     private var addSection: some View {
@@ -157,7 +170,7 @@ private struct PermissionOffSection: View {
 
     var body: some View {
         Section {
-            Text("Notifications are off for Monitor, so alerts only show on this screen.")
+            Text("Notifications are off for this app, so alerts only show on this screen.")
                 .font(.mtsBody)
             Button("Open notification settings") {
                 if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
@@ -338,6 +351,21 @@ private struct AlertFormView: View {
             TextField("Word or phrase", text: $draft.term)
                 .autocorrectionDisabled()
             boardPicker
+        case .news:
+            Picker("Board", selection: $draft.boardID) {
+                Text("Choose a board").tag(UUID?.none)
+                ForEach(boards.boards) { board in
+                    Text(board.name).tag(UUID?.some(board.id))
+                }
+            }
+        case .traffic:
+            Picker("Region", selection: $draft.regionID) {
+                ForEach(TrafficRegion.all) { region in
+                    Text(region.name).tag(region.id)
+                }
+            }
+        case .quake:
+            Stepper("Magnitude \(draft.magnitude.formatted())", value: $draft.magnitude, in: 4.5...8, step: 0.5)
         }
     }
 

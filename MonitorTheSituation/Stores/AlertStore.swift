@@ -68,6 +68,8 @@ final class AlertStore {
     @ObservationIgnored private var running: [UUID: Task<Void, Never>] = [:]
     /// A board that lists the symbol, so that a tapped price alert has somewhere to go.
     @ObservationIgnored var boardHolding: (@MainActor (String) -> UUID?)?
+    /// Loads a region's traffic for the traffic rules, which run with no map on screen.
+    @ObservationIgnored var trafficFindings: (@MainActor (String) async -> [TrafficFinding])?
 
     private let notifier: any AlertNotifying
     private let disk: DiskStore
@@ -114,6 +116,27 @@ final class AlertStore {
         saveMemory()
     }
 
+    func isNotifying(_ condition: AlertRule.Condition) -> Bool {
+        rules.contains { $0.isOn && $0.condition.isSame(as: condition) }
+    }
+
+    /// For the one-tap buttons. True when this turned notifying on.
+    @discardableResult
+    func toggleNotifying(_ condition: AlertRule.Condition) -> Bool {
+        let matching = rules.filter { $0.condition.isSame(as: condition) }
+        if matching.contains(where: \.isOn) {
+            for rule in matching { delete(rule.id) }
+            return false
+        }
+        if var rule = matching.first {
+            rule.isOn = true
+            update(rule)
+        } else {
+            add(AlertRule(condition: condition))
+        }
+        return true
+    }
+
     func markRead() {
         guard !log.unread.isEmpty else { return }
         log.unread = []
@@ -155,7 +178,12 @@ final class AlertStore {
             switch rule.condition {
             case .storyReach(let boardID, _), .mention(let boardID, _):
                 if let boardID { named.insert(boardID) } else { coversAll = true }
-            case .priceAbove, .priceBelow, .dayMove:
+            case .boardUpdate(let boardID), .story(let boardID, _, _):
+                named.insert(boardID)
+            case .quake:
+                let mapped = boards.filter { (board: Board) -> Bool in board.modules.contains { $0.kind == .hazards } }
+                named.formUnion(mapped.map(\.id))
+            case .priceAbove, .priceBelow, .dayMove, .traffic:
                 break
             }
         }
@@ -170,14 +198,18 @@ final class AlertStore {
         let symbols = priceSymbols
         if !symbols.isEmpty { await feed.loadPrices(symbols) }
         guard rules.contains(where: \.isOn) else { return }
+        // Loaded first, so that nothing below waits between reading the memory and writing it.
+        let traffic = await loadTraffic()
 
         var input = AlertEvaluator.Input(rules: rules, quotes: feed.quotes, board: board)
+        input.traffic = traffic
         if let board {
             let state = feed.state(board.id)
             input.items = state.items
             input.newItemIDs = Set(state.dumps.first?.itemIDs ?? [])
             input.report = state.reports.first
             input.isFirstLoad = state.reports.count <= 1
+            input.threads = feed.threads[board.id] ?? []
         }
         let output = AlertEvaluator.evaluate(input, memory: memory)
         if output.memory != memory {
@@ -194,6 +226,17 @@ final class AlertStore {
         await post(found)
     }
 
+    private func loadTraffic() async -> [String: [TrafficFinding]] {
+        guard let trafficFindings else { return [:] }
+        let regions: [String] = rules.filter(\.isOn).compactMap { (rule: AlertRule) -> String? in
+            if case .traffic(let regionID) = rule.condition { return regionID }
+            return nil
+        }
+        var result: [String: [TrafficFinding]] = [:]
+        for region in Set(regions) { result[region] = await trafficFindings(region) }
+        return result
+    }
+
     private var priceSymbols: [String] {
         rules.filter(\.isOn).compactMap { Self.symbol(of: $0.condition) }
     }
@@ -201,7 +244,7 @@ final class AlertStore {
     static func symbol(of condition: AlertRule.Condition) -> String? {
         switch condition {
         case .priceAbove(let symbol, _), .priceBelow(let symbol, _), .dayMove(let symbol, _): symbol
-        case .storyReach, .mention: nil
+        case .storyReach, .mention, .boardUpdate, .story, .quake, .traffic: nil
         }
     }
 

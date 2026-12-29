@@ -286,7 +286,7 @@ struct CompareDetail: View {
     private var rangePicker: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Theme.gap) {
-                ForEach(ChartRange.allCases) { option in
+                ForEach(ChartRange.offered) { option in
                     Button(option.rawValue) {
                         selectedX = nil
                         range = option
