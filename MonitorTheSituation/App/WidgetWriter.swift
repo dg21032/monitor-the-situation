@@ -12,6 +12,7 @@ final class WidgetWriter {
         book.dark = paint(.dark)
         book.light = paint(.light)
         book.appearance = UserDefaults.standard.string(forKey: "appearance") ?? "dark"
+        book.hasPro = ProStore.shared.isPro
         guard book != last else { return }
         last = book
         SharedBox.save(book)

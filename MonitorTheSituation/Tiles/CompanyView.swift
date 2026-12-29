@@ -261,6 +261,9 @@ struct CompanyView: View {
             keyFigures(profile)
             if profile.annual.isEmpty && profile.quarterly.isEmpty {
                 note("No financial statements on file for this symbol.")
+            } else if !ProStore.shared.isPro {
+                CompanyBars(profile: profile)
+                ProMessage("Full income statements, balance sheets and cash flow are part of Awareness Pro.", feature: .research)
             } else {
                 CompanyStatements(profile: profile)
                 CompanyBars(profile: profile)

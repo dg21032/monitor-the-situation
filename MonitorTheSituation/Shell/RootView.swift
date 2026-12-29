@@ -30,6 +30,8 @@ struct RootView: View {
                 MonitorShortcuts.updateAppShortcutParameters()
             }
             .onOpenURL { url in
+                // A widget that needs Pro.
+                if url.scheme == "mts", url.host() == "pro" { shell.sheet = .pro(.widgets) }
                 AppRouter.shared.handle(url)
             }
             .task { await start() }
@@ -95,6 +97,7 @@ struct RootView: View {
         case "themes": .themes
         case "settings": .settings
         case "newBoard": .newBoard
+        case "pro": .pro(.boards)
         default: nil
         }
     }
@@ -266,6 +269,8 @@ struct ShellSheetContent: View {
             StoryFileView(boardID: boardID, storyID: storyID)
         case .followStory(let boardID, let storyID):
             FollowStoryView(boardID: boardID, storyID: storyID)
+        case .pro(let feature):
+            ProView(reason: feature)
         }
     }
 }

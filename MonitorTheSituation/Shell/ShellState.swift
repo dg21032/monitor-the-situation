@@ -15,6 +15,7 @@ enum ShellSheet: Identifiable, Hashable {
     case editBoard(UUID)
     case story(boardID: UUID, storyID: String)
     case followStory(boardID: UUID, storyID: String)
+    case pro(ProFeature)
 
     var id: String {
         switch self {
@@ -30,6 +31,7 @@ enum ShellSheet: Identifiable, Hashable {
         case .editBoard(let id): "edit-\(id.uuidString)"
         case .story(let boardID, let storyID): "story-\(boardID.uuidString)-\(storyID)"
         case .followStory(let boardID, let storyID): "follow-\(boardID.uuidString)-\(storyID)"
+        case .pro(let feature): "pro-\(feature.rawValue)"
         }
     }
 }

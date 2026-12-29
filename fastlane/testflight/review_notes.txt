@@ -7,11 +7,12 @@ How to test:
 2. Tap STR at the bottom, then tap "Ships and planes". The map shows live positions.
 3. Tap any headline to see the article page, then "Open article" to read it at the outlet.
 4. Tap + to make a board on another topic.
+5. Awareness Pro: open Settings from the … menu, then See Awareness Pro. It also opens when a free limit is reached (5 boards, 3 alerts), on Pro palettes in Themes, and on the Compare tile.
 
 Good to know:
 - Sources: the app includes only sources that allow this use. News from US government agencies (NASA, NOAA, the Federal Reserve, the Bureau of Economic Analysis, the Energy Information Administration, the CFTC, NIST, the National Hurricane Center and the Defense Department) is their own public domain work. Topic search uses the GDELT Project, whose terms allow any use with credit and a link (gdeltproject.org/about.html). It shows headlines, outlet names and links. No commercial news outlet's feed is built in. People can add RSS feeds themselves.
 - Reading an article opens the outlet's own page. When the person opens an article page, the app reads that page once to write a summary on the device. Pages marked for subscribers are not summarized, and article text is not saved.
-- Rates: daily yields from the US Treasury and reference rates from the European Central Bank. Stock prices appear only if the person adds their own Finnhub key. The app has no trading, accounts or payments, and gives no investment advice.
+- Rates: daily yields from the US Treasury and reference rates from the European Central Bank. Stock prices appear only if the person adds their own Finnhub key. The app has no trading or accounts, and gives no investment advice.
 - Ships and planes: open data from volunteer receivers (Open Waters AIS, AISHub and adsb.lol). The app doesn't show aircraft registrations or owners.
 - Summaries and reports use Apple's on-device Foundation Models when available. Without them, reports are written by fixed rules.
 - Contact email (optional, in Settings): the SEC and the Bureau of Labor Statistics ask automated requests to include one. It is stored on the device and sent only to them.

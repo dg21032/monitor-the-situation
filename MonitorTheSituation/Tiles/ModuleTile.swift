@@ -53,12 +53,17 @@ struct ModuleTile: View {
         return label
     }
 
+    private var compareMessage: some View {
+        ProMessage("Compare shows up to five symbols on one chart.", feature: .research)
+    }
+
     @ViewBuilder private var content: some View {
         switch current.kind {
         case .watchlist: WatchlistTile(module: current, board: board)
         case .portfolio: PortfolioTile(module: current, board: board)
         case .chart: ChartTile(module: current, board: board)
-        case .compare: CompareTile(module: current, board: board)
+        case .compare:
+            if ProStore.shared.isPro { CompareTile(module: current, board: board) } else { compareMessage }
         case .world: WorldTile(module: current, board: board)
         case .calendar: CalendarTile(module: current)
         case .feed: FeedTile(module: current, board: board)

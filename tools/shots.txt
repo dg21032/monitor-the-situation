@@ -1,7 +1,7 @@
-widgets 6 -widgets YES
-alerts 6 -board STR -sheet alerts
-traffic 18 -board STR -module traffic
-story 14 -sample YES -board STR -story YES
+pro 8 -sample YES -free YES -sheet pro
+settings 6 -sample YES -free YES -sheet settings
+themes 6 -sample YES -free YES -sheet themes
+new-board 6 -sample YES -free YES -sheet newBoard
 @fold open
-widgets-open 6 -widgets YES
+pro-open 8 -sample YES -free YES -sheet pro
 @fold close

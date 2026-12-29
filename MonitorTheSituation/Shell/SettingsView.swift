@@ -9,12 +9,13 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                PlanSection()
                 Section {
                     entry("Theme and colors", symbol: "paintpalette", sheet: .themes)
                     entry("Alerts", symbol: "bell", sheet: .alerts)
                 }
                 Section("Widgets") {
-                    Text("Touch and hold your Home Screen or Lock Screen to add a board as a widget. To pick another board, touch and hold the widget and choose Edit.")
+                    Text("Touch and hold your Home Screen or Lock Screen to add a board as a widget. To pick another board, touch and hold the widget and choose Edit. Medium and large ones are part of Awareness Pro.")
                         .font(.mtsBody)
                 }
                 .textCase(nil)

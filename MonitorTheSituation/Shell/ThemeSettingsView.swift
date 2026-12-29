@@ -8,6 +8,9 @@ struct ThemeSettingsView: View {
     @Environment(\.verticalSizeClass) private var heightClass
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("appearance") private var appearance = "dark"
+    @State private var wanted: ProFeature?
+
+    private var plan: Plan { ProStore.shared.plan }
 
     private var settings: ThemeSettings { .shared }
     private var choices: ThemeChoices { settings.choices }
@@ -31,6 +34,7 @@ struct ThemeSettingsView: View {
             }
         }
         .preferredColorScheme(preferredScheme)
+        .proSheet($wanted)
     }
 
     /// A pinned preview would leave no room on a short display or with very large text.
@@ -85,10 +89,12 @@ struct ThemeSettingsView: View {
                     accentOption(accent)
                 }
             }
-            ColorPicker("Custom accent color", selection: customColor, supportsOpacity: false)
-                .font(.mtsBody)
-                .foregroundStyle(Theme.ink)
-                .frame(minHeight: 44)
+            if plan.isPro {
+                ColorPicker("Custom accent color", selection: customColor, supportsOpacity: false)
+                    .font(.mtsBody)
+                    .foregroundStyle(Theme.ink)
+                    .frame(minHeight: 44)
+            }
         }
     }
 
@@ -144,6 +150,10 @@ struct ThemeSettingsView: View {
 
     // MARK: Options
 
+    private func choose(_ isAllowed: Bool, _ change: () -> Void) {
+        if isAllowed { change() } else { wanted = .themes }
+    }
+
     private func appearanceOption(_ name: String, tag: String, symbol: String) -> some View {
         SwatchOption(name: name, isSelected: appearance == tag, action: { appearance = tag }) {
             Image(systemName: symbol)
@@ -157,8 +167,8 @@ struct ThemeSettingsView: View {
         var sample = choices
         sample.palette = palette
         let spec = ThemeSpec(sample, dark: scheme == .dark)
-        return SwatchOption(name: palette.label, isSelected: choices.palette == palette,
-                            action: { settings.choices.palette = palette }) {
+        return SwatchOption(name: palette.label, note: plan.allows(palette) ? nil : "Pro", isSelected: choices.palette == palette,
+                            action: { choose(plan.allows(palette)) { settings.choices.palette = palette } }) {
             HStack(spacing: 0) {
                 ForEach(Array([spec.background, spec.surface, spec.line, spec.muted, spec.ink].enumerated()), id: \.offset) { _, hex in
                     Rectangle().fill(Color(hex: hex))
@@ -171,8 +181,9 @@ struct ThemeSettingsView: View {
 
     private func accentOption(_ accent: ThemeAccent) -> some View {
         let fill = accent.hex ?? ColorMath.parse(choices.customAccent) ?? 0xE6F24A
-        return SwatchOption(name: accent.label, isSelected: choices.accent == accent,
-                            action: { settings.choices.accent = accent }) {
+        let isFree = accent != .custom || plan.isPro
+        return SwatchOption(name: accent.label, note: isFree ? nil : "Pro", isSelected: choices.accent == accent,
+                            action: { choose(isFree) { settings.choices.accent = accent } }) {
             Text("Live")
                 .font(.mtsCaption)
                 .foregroundStyle(Color(hex: ColorMath.on(fill)))
@@ -227,8 +238,8 @@ struct ThemeSettingsView: View {
     }
 
     private func figureOption(_ figures: ThemeFigures) -> some View {
-        SwatchOption(name: figures.label, isSelected: choices.figures == figures,
-                     action: { settings.choices.figures = figures }) {
+        SwatchOption(name: figures.label, note: plan.allows(figures) ? nil : "Pro", isSelected: choices.figures == figures,
+                     action: { choose(plan.allows(figures)) { settings.choices.figures = figures } }) {
             Text(Fmt.price(1284.50))
                 .font(figures.figure)
                 .foregroundStyle(Theme.ink)

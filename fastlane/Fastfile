@@ -217,7 +217,8 @@ platform :ios do
 
     # The owner releases it by hand, even after approval.
     save.("appStoreVersions", version, { releaseType: "MANUAL", copyright: "#{Time.now.year} #{APP_NAME}" })
-    # Content rights are left to the owner: the app shows other outlets' headlines, and only the owner can say they may.
+    # The owner confirmed on December 29, 2026 that the store edition's third-party content may be shown.
+    save.("apps", app, { contentRightsDeclaration: "USES_THIRD_PARTY_CONTENT" })
     page = must.(call.("Get", "v1/appStoreVersions/#{version}/appStoreVersionLocalizations"))["data"].find { |l| l["attributes"]["locale"] == "en-US" }["id"]
     save.("appStoreVersionLocalizations", page, { description: text.("store/description.txt"), keywords: text.("store/keywords.txt"),
                                                   promotionalText: text.("store/promotional_text.txt"), supportUrl: "#{PAGES}/SUPPORT.md" })
@@ -240,7 +241,22 @@ platform :ios do
 
     # Copies the contact details the owner already gave for TestFlight. They're never printed.
     beta = must.(call.("Get", "v1/apps/#{app}/betaAppReviewDetail"))["data"]["attributes"]
-    contact = %w[contactFirstName contactLastName contactPhone contactEmail].all? { |k| !beta[k].to_s.empty? }
+    fields = %w[contactFirstName contactLastName contactPhone contactEmail]
+    full = ->(details) { fields.all? { |k| !details[k].to_s.empty? } }
+    # Otherwise the ones the owner gave for another app in the same account, which is only read. The owner asked for this.
+    unless full.(beta)
+      must.(call.("Get", "v1/apps?limit=50"))["data"].map { |a| a["id"] }.reject { |other| other == app }.each do |other|
+        found = [call.("Get", "v1/apps/#{other}/betaAppReviewDetail")]
+        _, others = call.("Get", "v1/apps/#{other}/appStoreVersions?limit=5")
+        (others["data"] || []).each { |v| found << call.("Get", "v1/appStoreVersions/#{v['id']}/appStoreReviewDetail") }
+        details = found.filter_map { |_, body| body.is_a?(Hash) && body.dig("data", "attributes") }.find { |d| full.(d) }
+        next unless details
+        beta = beta.merge(details.slice(*fields))
+        UI.message("Review contact: taken from another app in this account")
+        break
+      end
+    end
+    contact = full.(beta)
     review = beta.slice("contactFirstName", "contactLastName", "contactPhone", "contactEmail").merge(notes: text.("testflight/review_notes.txt"), demoAccountRequired: false)
     if !contact
       UI.important("Review contact skipped: the owner still has to fill in TestFlight > Test Information.")
@@ -314,6 +330,90 @@ platform :ios do
     UI.success("The App Store forms are filled in. Nothing was submitted.")
   end
 
+  desc "Create Awareness Pro in App Store Connect: two subscriptions with a free week. Doesn't submit anything."
+  lane :pro do
+    call, must, link = app_store_connect
+    id = ENV.fetch("BUNDLE_ID")
+    app = must.(call.("Get", "v1/apps?filter[bundleId]=#{id}"))["data"].find { |a| a["attributes"]["bundleId"] == id }["id"]
+    make = ->(path, type, attributes, links) { must.(call.("Post", path, { data: { type: type, attributes: attributes, relationships: links } }))["data"] }
+    # Sold wherever the app is.
+    places = must.(call.("Get", "v2/appAvailabilities/#{app}/territoryAvailabilities?include=territory&limit=200"))["data"]
+             .select { |t| t["attributes"]["available"] }.map { |t| t["relationships"]["territory"]["data"]["id"] }
+    everywhere = { data: places.map { |t| { type: "territories", id: t } } }
+    picture = File.expand_path("../store-shots/pro.jpg", __dir__)
+    note = "Opens from Settings > Your plan > See Awareness Pro, or when a free limit is reached."
+    # Puts the picture on something being sold, unless Apple already took it.
+    show = lambda do |type, owner, name, item|
+      old = call.("Get", "#{item}/appStoreReviewScreenshot")[1]["data"]
+      next if old && old["attributes"]["assetDeliveryState"]["state"] != "FAILED"
+      must.(call.("Delete", "v1/#{type}/#{old['id']}")) if old
+      bytes = File.binread(picture)
+      shot = make.("v1/#{type}", type, { fileName: "pro.jpg", fileSize: bytes.bytesize }, { name => owner })
+      shot["attributes"]["uploadOperations"].each do |part|
+        uri = URI(part["url"])
+        request = Net::HTTP.const_get(part["method"].capitalize).new(uri, part["requestHeaders"].to_h { |h| [h["name"], h["value"]] })
+        request.body = bytes.byteslice(part["offset"], part["length"])
+        sent = Net::HTTP.start(uri.host, uri.port, use_ssl: true) { |http| http.request(request) }
+        UI.user_error!("The review picture didn't upload: #{sent.code}") unless sent.code.to_i.between?(200, 299)
+      end
+      must.(call.("Patch", "v1/#{type}/#{shot['id']}", { data: { type: type, id: shot["id"], attributes: { uploaded: true, sourceFileChecksum: Digest::MD5.hexdigest(bytes) } } }))
+    end
+
+    group = must.(call.("Get", "v1/apps/#{app}/subscriptionGroups"))["data"].find { |g| g["attributes"]["referenceName"] == "Awareness Pro" }
+    group ||= make.("v1/subscriptionGroups", "subscriptionGroups", { referenceName: "Awareness Pro" }, { app: link.("apps", app) })
+    group = group["id"]
+    if must.(call.("Get", "v1/subscriptionGroups/#{group}/subscriptionGroupLocalizations"))["data"].empty?
+      make.("v1/subscriptionGroupLocalizations", "subscriptionGroupLocalizations", { name: "Awareness Pro", locale: "en-US" }, { subscriptionGroup: link.("subscriptionGroups", group) })
+    end
+    have = must.(call.("Get", "v1/subscriptionGroups/#{group}/subscriptions"))["data"].to_h { |s| [s["attributes"]["productId"], s["id"]] }
+    [["yearly", "Pro, yearly", "ONE_YEAR", "39.99"], ["monthly", "Pro, monthly", "ONE_MONTH", "4.99"]].each do |key, name, period, price|
+      product = "#{id}.pro.#{key}"
+      # Both open the same things, so they share a level.
+      sub = have[product] || make.("v1/subscriptions", "subscriptions", { name: name, productId: product, subscriptionPeriod: period, familySharable: false, groupLevel: 1, reviewNote: note },
+                                   { group: link.("subscriptionGroups", group) })["id"]
+      me = link.("subscriptions", sub)
+      if must.(call.("Get", "v1/subscriptions/#{sub}/subscriptionLocalizations"))["data"].empty?
+        make.("v1/subscriptionLocalizations", "subscriptionLocalizations", { name: name, description: "Unlimited boards and alerts, and more", locale: "en-US" }, { subscription: me })
+      end
+      if call.("Get", "v1/subscriptions/#{sub}/subscriptionAvailability")[0] == 404
+        make.("v1/subscriptionAvailabilities", "subscriptionAvailabilities", { availableInNewTerritories: true }, { subscription: me, availableTerritories: everywhere })
+      end
+      priced = must.(call.("Get", "v1/subscriptions/#{sub}/prices?include=territory&limit=200"))["data"].map { |p| p["relationships"]["territory"]["data"]["id"] }
+      points = must.(call.("Get", "v1/subscriptions/#{sub}/pricePoints?filter[territory]=USA&limit=2000"))["data"]
+      home = points.find { |p| p["attributes"]["customerPrice"].to_f == price.to_f } or UI.user_error!("Apple has no #{price} price.")
+      # Apple's own matching price in every other country.
+      match = must.(call.("Get", "v1/subscriptionPricePoints/#{home['id']}/equalizations?include=territory&limit=200"))["data"].to_h { |p| [p["relationships"]["territory"]["data"]["id"], p["id"]] }
+      match["USA"] = home["id"]
+      UI.user_error!("No price for #{places - match.keys}") unless (places - match.keys).empty?
+      # Apple calls it unfinished until every country has a price, even those where it isn't sold.
+      missing = match.keys - priced
+      missing.sort_by { |t| t == "USA" ? 0 : 1 }.each do |t|
+        make.("v1/subscriptionPrices", "subscriptionPrices", { startDate: nil, preserveCurrentPrice: false },
+              { subscription: me, territory: link.("territories", t), subscriptionPricePoint: link.("subscriptionPricePoints", match[t]) })
+      end
+      trials = must.(call.("Get", "v1/subscriptions/#{sub}/introductoryOffers?include=territory&limit=200"))["data"].map { |o| o.dig("relationships", "territory", "data", "id") }
+      (trials.include?(nil) ? [] : places - trials).each do |t|
+        make.("v1/subscriptionIntroductoryOffers", "subscriptionIntroductoryOffers", { duration: "ONE_WEEK", offerMode: "FREE_TRIAL", numberOfPeriods: 1 },
+              { subscription: me, territory: link.("territories", t) })
+      end
+      show.("subscriptionAppStoreReviewScreenshots", me, :subscription, "v1/subscriptions/#{sub}")
+    end
+
+    sleep 30 # Apple checks the pictures after they arrive
+
+    [*must.(call.("Get", "v1/subscriptionGroups/#{group}/subscriptions"))["data"].map { |s| "v1/subscriptions/#{s['id']}" }].each do |item|
+      shot = must.(call.("Get", "#{item}/appStoreReviewScreenshot"))["data"]["attributes"]
+      UI.message("#{item} picture: #{shot['assetDeliveryState']} #{shot['imageAsset']&.slice('width', 'height')}")
+    end
+    must.(call.("Get", "v1/subscriptionGroups/#{group}/subscriptions"))["data"].each do |s|
+      at = must.(call.("Get", "v1/subscriptions/#{s['id']}/prices?include=subscriptionPricePoint,territory&limit=200"))
+      home = at["data"].find { |p| p["relationships"]["territory"]["data"]["id"] == "USA" }["relationships"]["subscriptionPricePoint"]["data"]["id"]
+      trials = must.(call.("Get", "v1/subscriptions/#{s['id']}/introductoryOffers?limit=200"))["data"]
+      UI.success("#{s['attributes'].slice('productId', 'subscriptionPeriod', 'state')} $#{at['included'].find { |p| p['id'] == home }['attributes']['customerPrice']} in the US, prices in #{at['data'].length} countries, sold in #{places.length}, " \
+                 "#{trials.length} free trials #{trials.map { |o| o['attributes'].values_at('duration', 'offerMode') }.uniq}")
+    end
+  end
+
   desc "Send the filled-in App Store version to App Review. Only when the owner says so."
   lane :submit do |options|
     call, must, link = app_store_connect
@@ -328,7 +428,14 @@ platform :ios do
     UI.message("Version #{number}, build #{build['attributes']['version']}")
     rights = must.(call.("Get", "v1/apps/#{app}"))["data"]["attributes"]["contentRightsDeclaration"]
     UI.user_error!("The owner still has to answer Content Rights in App Store Connect (App Information).") if rights.to_s.empty?
-    wanted = [["the app", :appStoreVersion, version]]
+    # Apple reviews a first subscription only together with an app version, so everything goes into one submission.
+    group = must.(call.("Get", "v1/apps/#{app}/subscriptionGroups"))["data"].find { |g| g["attributes"]["referenceName"] == "Awareness Pro" }
+    plans = group ? must.(call.("Get", "v1/subscriptionGroups/#{group['id']}/subscriptions"))["data"] : []
+    UI.user_error!("Expected 2 subscriptions. Run the pro lane.") unless plans.length == 2
+    latest = ->(path) { must.(call.("Get", "#{path}/versions"))["data"].max_by { |v| v["attributes"]["version"].to_i } }
+    wanted = [["the app", :appStoreVersion, version],
+              ["Awareness Pro", :subscriptionGroupVersion, latest.("v1/subscriptionGroups/#{group['id']}")],
+              *plans.map { |s| [s["attributes"]["productId"], :subscriptionVersion, latest.("v1/subscriptions/#{s['id']}")] }]
 
     open = must.(call.("Get", "v1/reviewSubmissions?filter[app]=#{app}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW"))["data"].first
     open ||= must.(call.("Post", "v1/reviewSubmissions", { data: { type: "reviewSubmissions", attributes: { platform: "IOS" }, relationships: { app: link.("apps", app) } } }))["data"]
