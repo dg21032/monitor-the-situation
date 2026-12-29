@@ -42,6 +42,7 @@ final class FeedStore {
     @ObservationIgnored var onRefresh: (@MainActor (Board) -> Void)?
     /// When each query may be asked again. Saved, so a new launch does not ask early.
     private var volumeDueAt: [String: Date] = [:]
+    private var volumeBlockedUntil: Date?
     private var volumeQueue: Task<Void, Never>?
     /// GDELT allows one request every 5 seconds.
     var volumeSpacing: Duration = .seconds(6)
@@ -231,13 +232,19 @@ final class FeedStore {
         module.config.sourceIDs.contains { library.source($0) != nil }
     }
 
+    private func volumeRefused(_ query: String, _ moduleID: UUID, until: Date) {
+        volumeDueAt[query] = until
+        // An older chart is still worth showing without a warning.
+        moduleErrors[moduleID] = volumes[query] == nil ? "GDELT is limiting requests. Trying again after \(Fmt.clock(until))." : nil
+    }
+
     /// Asks one query at a time, apart from the board's refresh, because the source refuses frequent callers.
     private func queueVolume(_ module: Module) {
         let query = module.config.query
         guard !query.isEmpty else { return }
         if let due = volumeDueAt[query], due > .now { return }
-        // The source updates every 15 minutes. Booked now so another board or refresh does not queue it twice.
-        volumeDueAt[query] = Date.now.addingTimeInterval(15 * 60)
+        // A 7-day chart has hourly points. Booked now so another board or refresh does not queue it twice.
+        volumeDueAt[query] = Date.now.addingTimeInterval(60 * 60)
         let previous = volumeQueue
         volumeQueue = Task {
             await previous?.value
@@ -247,14 +254,19 @@ final class FeedStore {
     }
 
     private func loadVolume(_ query: String, for moduleID: UUID) async {
+        // A refusal covers this whole connection, so the queries waiting behind it hold off too.
+        if let until = volumeBlockedUntil, until > .now {
+            volumeRefused(query, moduleID, until: until)
+            return
+        }
         do {
             let points = try await coverage.volume(for: query)
             volumes[query] = points
             moduleErrors[moduleID] = nil
         } catch ServiceError.badStatus(429) {
-            volumeDueAt[query] = Date.now.addingTimeInterval(10 * 60)
-            // An older chart is still worth showing without a warning.
-            moduleErrors[moduleID] = volumes[query] == nil ? "GDELT is busy. Trying again in about 10 minutes." : nil
+            let until = Date.now.addingTimeInterval(30 * 60)
+            volumeBlockedUntil = until
+            volumeRefused(query, moduleID, until: until)
         } catch {
             volumeDueAt[query] = Date.now.addingTimeInterval(2 * 60)
             moduleErrors[moduleID] = (error as? ServiceError)?.errorDescription ?? "Could not load coverage volume."

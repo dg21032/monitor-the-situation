@@ -91,6 +91,15 @@ final class FeedStoreTests: XCTestCase {
             try? await Task.sleep(for: .milliseconds(100))
         }
         XCTAssertEqual(coverage.count, 1)
+
+        let other = Module(title: "Volume", kind: .volume, config: ModuleConfig(query: "flood"))
+        let store = FeedStore(feeds: feeds, market: FakeMarket(), hazards: FailingHazards(), coverage: coverage,
+                              analyzer: RulesAnalyzer(), writer: PlainWriter(), library: LibraryStore(store: makeDisk()), disk: makeDisk())
+        store.volumeSpacing = .zero
+        await store.refresh(board([module, other]))
+        for _ in 0..<50 where store.moduleErrors.count < 2 { try? await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(store.moduleErrors.count, 2)
+        XCTAssertEqual(coverage.count, 2, "One refusal holds back the second query")
     }
 
     func testAllLoadsFailingLeavesNoRefreshDate() async {
