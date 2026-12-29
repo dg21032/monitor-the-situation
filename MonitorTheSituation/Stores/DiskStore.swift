@@ -2,7 +2,15 @@ import Foundation
 
 /// JSON files in Application Support. Writes are ordered on one queue.
 final class DiskStore: @unchecked Sendable {
-    static let shared = DiskStore(folder: URL.applicationSupportDirectory.appending(path: "MonitorTheSituation"))
+    static let shared: DiskStore = {
+        #if DEBUG
+        if SampleData.isOn {
+            // Starts empty every time, apart from the saved boards.
+            return DiskStore(folder: URL.temporaryDirectory.appending(path: "sample-" + UUID().uuidString))
+        }
+        #endif
+        return DiskStore(folder: URL.applicationSupportDirectory.appending(path: "MonitorTheSituation"))
+    }()
 
     private let folder: URL
     private let queue = DispatchQueue(label: "mts.disk")

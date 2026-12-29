@@ -1,0 +1,39 @@
+Monitor The Situation puts everything you follow on one screen, then tells you what changed.
+
+Build a board for each topic: markets, a strait, a storm, your industry. Fill it with tiles, switch between boards, or focus on one.
+
+A BRIEF, NOT A FEED
+• After each update, a short report says what's new, what's growing and what's fading
+• Coming back after a while? One card sums up what you missed, or says nothing changed
+• Open a story to see which outlets carried it and when
+• Tap an article for a short summary written on your iPhone
+
+MARKETS
+• Charts, a watchlist, world markets, side-by-side comparison and your portfolio
+• Company pages with financials and filings from the SEC
+• US data releases and Fed dates, which you can add to your calendar
+
+SHIPS, PLANES AND HAZARDS
+• Live ship and plane positions around straits and canals such as Hormuz, Suez and Panama
+• See tankers at a glance, with flag, size, speed and destination
+• Earthquakes and natural events on a map
+
+MAKE IT YOURS
+• Follow any topic you can search for, and add your own RSS feeds
+• Set alerts for prices, words and growing stories
+• Choose from several themes, accent colors, spacing and number styles
+• Jump anywhere with the command bar, or use a keyboard
+
+MADE FOR IPHONE DUO
+Open the display for a second pane, or fold it halfway to keep the map on one side and the details on the other.
+
+PRIVATE
+There's no account, no ads and no tracking. Your boards, holdings and notes stay on your iPhone.
+
+GOOD TO KNOW
+• Summaries need Apple Intelligence. An AI on your iPhone writes them, so they can get things wrong
+• Prices may be delayed. Nothing here is investment advice
+• Ship and plane positions come from volunteer receivers, so gaps are normal. Don't use them for navigation or safety
+• Company data and some release dates need a contact email, which the app sends only to the agencies that ask for it
+
+Privacy policy: https://github.com/dg21032/monitor-the-situation/blob/main/PRIVACY.md

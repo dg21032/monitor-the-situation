@@ -3,6 +3,38 @@ require "digest"
 
 default_platform(:ios)
 
+# Three small helpers for the parts of App Store Connect that fastlane doesn't cover.
+def app_store_connect
+  require "json"
+  require "net/http"
+  token = Spaceship::ConnectAPI::Token.create(
+    key_id: ENV.fetch("ASC_KEY_ID").strip, issuer_id: ENV.fetch("ASC_ISSUER_ID").strip, key: ENV.fetch("ASC_KEY_P8").strip + "\n"
+  )
+  call = lambda do |method, path, body = nil|
+    token.refresh! if token.expired? # setting prices takes longer than one token lasts
+    uri = URI("https://api.appstoreconnect.apple.com/#{path}")
+    request = Net::HTTP.const_get(method).new(uri, "Authorization" => "Bearer #{token.text}", "Content-Type" => "application/json")
+    request.body = JSON.generate(data: body[:data], **body.slice(:included)) if body
+    response = Net::HTTP.start(uri.host, uri.port, use_ssl: true) { |http| http.request(request) }
+    json = response.body.to_s.empty? ? {} : JSON.parse(response.body)
+    UI.message("#{method} #{path.split('?').first} #{response.code}")
+    (json["errors"] || []).each { |e| UI.important("  #{e['code']}: #{e['detail']} #{e['source']}") }
+    [response.code.to_i, json]
+  end
+  must = lambda do |result|
+    UI.user_error!("App Store Connect refused that.") unless result[0].between?(200, 299)
+    result[1]
+  end
+  link = ->(type, target) { { data: { type: type, id: target } } }
+  [call, must, link]
+end
+
+def marketing_version
+  File.read(File.join(__dir__, "../MonitorTheSituation.xcodeproj/project.pbxproj"))[/MARKETING_VERSION = ([\d.]+);/, 1]
+end
+
+PAGES = "https://github.com/dg21032/monitor-the-situation/blob/main"
+
 platform :ios do
   desc "Register the app ID if needed, sign, build and upload to TestFlight"
   lane :beta do
@@ -47,5 +79,300 @@ platform :ios do
       xcargs: "DEVELOPMENT_TEAM=#{ENV['TEAM_ID']} CURRENT_PROJECT_VERSION=#{ENV['BUILD_NUMBER'] || ENV.fetch('GITHUB_RUN_NUMBER')}"
     )
     upload_to_testflight(skip_waiting_for_build_processing: true)
+  end
+
+  desc "Name the app and prepare a public TestFlight link. Contact details and the review stay with the owner."
+  lane :public_beta do
+    call, must, link = app_store_connect
+    text = ->(name) { File.read(File.join(__dir__, "testflight", "#{name}.txt")).strip }
+    id = ENV.fetch("BUNDLE_ID")
+    app = must.(call.("Get", "v1/apps?filter[bundleId]=#{id}"))["data"].find { |a| a["attributes"]["bundleId"] == id }
+    locale = app["attributes"]["primaryLocale"]
+    app = app["id"]
+
+    # Names are unique across the App Store, so take the first one that's free.
+    names = ["Monitor The Situation", "Monitor The Situation: News", "Monitor: The Situation"]
+    must.(call.("Get", "v1/apps/#{app}/appInfos"))["data"].each do |info|
+      must.(call.("Get", "v1/appInfos/#{info['id']}/appInfoLocalizations"))["data"].each do |l|
+        old = l["attributes"]["name"]
+        next UI.message("Name: #{old}") if names.include?(old)
+        new = names.find do |n|
+          call.("Patch", "v1/appInfoLocalizations/#{l['id']}", { data: { type: "appInfoLocalizations", id: l["id"], attributes: { name: n } } })[0] == 200
+        end
+        new ? UI.success("Renamed from #{old} to #{new}") : UI.important("Every name was refused. It's still #{old}")
+      end
+    end
+
+    about = { description: text.("description") }
+    pages = must.(call.("Get", "v1/apps/#{app}/betaAppLocalizations"))["data"]
+    page = pages.find { |l| l["attributes"]["locale"] == locale }
+    UI.message("Old description: #{page['attributes']['description']}") if page && page["attributes"]["description"]
+    if page
+      must.(call.("Patch", "v1/betaAppLocalizations/#{page['id']}", { data: { type: "betaAppLocalizations", id: page["id"], attributes: about } }))
+    else
+      page = must.(call.("Post", "v1/betaAppLocalizations", { data: { type: "betaAppLocalizations", attributes: about.merge(locale: locale), relationships: { app: link.("apps", app) } } }))["data"]
+    end
+
+    review = must.(call.("Get", "v1/apps/#{app}/betaAppReviewDetail"))["data"]
+    # Apple only saves the notes once the owner has filled in their contact details.
+    contact = %w[contactFirstName contactLastName contactPhone contactEmail].reject { |k| review["attributes"][k].to_s.empty? }
+    if contact.size == 4
+      must.(call.("Patch", "v1/betaAppReviewDetails/#{review['id']}", { data: {
+        type: "betaAppReviewDetails", id: review["id"], attributes: { notes: text.("review_notes"), demoAccountRequired: false }
+      } }))
+    end
+
+    build = must.(call.("Get", "v1/builds?filter[app]=#{app}&sort=-uploadedDate&limit=1"))["data"].first
+    UI.message("Newest build: #{build['attributes']['version']} #{build['attributes']['processingState']}")
+    notes = must.(call.("Get", "v1/builds/#{build['id']}/betaBuildLocalizations"))["data"].find { |l| l["attributes"]["locale"] == locale }
+    whats_new = { whatsNew: text.("what_to_test") }
+    if notes
+      must.(call.("Patch", "v1/betaBuildLocalizations/#{notes['id']}", { data: { type: "betaBuildLocalizations", id: notes["id"], attributes: whats_new } }))
+    else
+      must.(call.("Post", "v1/betaBuildLocalizations", { data: { type: "betaBuildLocalizations", attributes: whats_new.merge(locale: locale), relationships: { build: link.("builds", build["id"]) } } }))
+    end
+
+    groups = must.(call.("Get", "v1/apps/#{app}/betaGroups?limit=50"))["data"]
+    group = groups.find { |g| !g["attributes"]["isInternalGroup"] && g["attributes"]["name"] == "Friends" }
+    group ||= must.(call.("Post", "v1/betaGroups", { data: {
+      type: "betaGroups", relationships: { app: link.("apps", app) },
+      attributes: { name: "Friends", publicLinkEnabled: true, publicLinkLimitEnabled: true, publicLinkLimit: 50, feedbackEnabled: true }
+    } }))["data"]
+
+    # These logs are public, so say only whether the private parts are there.
+    UI.message("Contact details filled in: #{contact.size} of 4")
+    UI.message("Feedback email filled in: #{!page['attributes']['feedbackEmail'].to_s.empty?}")
+    UI.message("Public link on: #{group['attributes']['publicLinkEnabled']}, limit #{group['attributes']['publicLinkLimit']}")
+    UI.success("TestFlight is ready for the owner to submit.")
+  end
+
+  desc "Say where the newest builds are in TestFlight review. Changes nothing."
+  lane :review_status do
+    call, must, = app_store_connect
+    id = ENV.fetch("BUNDLE_ID")
+    app = must.(call.("Get", "v1/apps?filter[bundleId]=#{id}"))["data"].find { |a| a["attributes"]["bundleId"] == id }["id"]
+    must.(call.("Get", "v1/builds?filter[app]=#{app}&sort=-uploadedDate&limit=3"))["data"].each do |build|
+      state = must.(call.("Get", "v1/builds/#{build['id']}/buildBetaDetail"))["data"]["attributes"]
+      code, review = call.("Get", "v1/builds/#{build['id']}/betaAppReviewSubmission")
+      review = code == 200 && review["data"] ? review["data"]["attributes"] : {}
+      UI.success("Build #{build['attributes']['version']}: external #{state['externalBuildState']}, review #{review['betaReviewState'] || 'none'}, submitted #{review['submittedDate'] || 'never'}")
+    end
+  end
+
+  desc "Say which App Store forms are filled in. Saves nothing."
+  lane :store_status do
+    call, must, link = app_store_connect
+    id = ENV.fetch("BUNDLE_ID")
+    app = must.(call.("Get", "v1/apps?filter[bundleId]=#{id}"))["data"].find { |a| a["attributes"]["bundleId"] == id }
+    UI.message("App: #{app['attributes'].slice('primaryLocale', 'contentRightsDeclaration', 'sku')}")
+    app = app["id"]
+    must.(call.("Get", "v1/apps/#{app}/appStoreVersions?limit=5"))["data"].each do |v|
+      UI.message("Version: #{v['attributes'].slice('platform', 'versionString', 'appStoreState', 'appVersionState', 'releaseType')} copyright #{!v['attributes']['copyright'].to_s.empty?}")
+      must.(call.("Get", "v1/appStoreVersions/#{v['id']}/appStoreVersionLocalizations"))["data"].each do |l|
+        UI.message("  #{l['attributes']['locale']}: #{l['attributes'].compact.keys}")
+        must.(call.("Get", "v1/appStoreVersionLocalizations/#{l['id']}/appScreenshotSets"))["data"].each { |x| UI.message("  shots #{x['attributes']['screenshotDisplayType']}") }
+      end
+      _, review = call.("Get", "v1/appStoreVersions/#{v['id']}/appStoreReviewDetail")
+      UI.message("  review details: #{(review.dig('data', 'attributes') || {}).reject { |_, x| x.nil? || x == '' }.keys}")
+    end
+    must.(call.("Get", "v1/apps/#{app}/appInfos?include=primaryCategory,secondaryCategory"))["data"].each do |i|
+      UI.message("Info: #{i['attributes']} #{i['relationships'].transform_values { |r| r.is_a?(Hash) ? r.dig('data', 'id') : nil }.compact}")
+      must.(call.("Get", "v1/appInfos/#{i['id']}/appInfoLocalizations"))["data"].each { |l| UI.message("  #{l['attributes']}") }
+      UI.message("  age: #{must.(call.('Get', "v1/appInfos/#{i['id']}/ageRatingDeclaration"))['data']['attributes']}")
+    end
+    code, prices = call.("Get", "v1/apps/#{app}/appPriceSchedule?include=manualPrices,baseTerritory")
+    UI.message("Prices: #{code} #{(prices['included'] || []).map { |p| p['id'] if p['type'] == 'territories' }.compact}")
+    code, there = call.("Get", "v1/apps/#{app}/appAvailabilityV2")
+    UI.message("Availability: #{code} #{there.dig('data', 'attributes')}")
+    code, access = call.("Get", "v1/apps/#{app}/accessibilityDeclarations")
+    UI.message("Accessibility: #{code} #{(access['data'] || []).map { |d| d['attributes'] }}")
+    beta = must.(call.("Get", "v1/apps/#{app}/betaAppReviewDetail"))["data"]["attributes"]
+    UI.message("TestFlight contact filled in: #{%w[contactFirstName contactLastName contactPhone contactEmail].count { |k| !beta[k].to_s.empty? }} of 4")
+
+    # What Apple would review for each thing being sold.
+    must.(call.("Get", "v1/apps/#{app}/subscriptionGroups"))["data"].each do |g|
+      UI.message("Group versions: #{(call.("Get", "v1/subscriptionGroups/#{g['id']}/versions")[1]['data'] || []).map { |v| [v['type'], v['attributes']] }}")
+      must.(call.("Get", "v1/subscriptionGroups/#{g['id']}/subscriptions"))["data"].each do |s|
+        UI.message("#{s['attributes'].slice('productId', 'state')} versions: #{(call.("Get", "v1/subscriptions/#{s['id']}/versions")[1]['data'] || []).map { |v| [v['type'], v['attributes']] }}")
+      end
+    end
+    must.(call.("Get", "v1/apps/#{app}/inAppPurchasesV2?limit=200"))["data"].each do |p|
+      UI.message("#{p['attributes'].slice('productId', 'state')} versions: #{(call.("Get", "v2/inAppPurchases/#{p['id']}/versions")[1]['data'] || []).map { |v| [v['type'], v['attributes']] }}")
+    end
+    call.("Get", "v1/reviewSubmissions?filter[app]=#{app}&filter[platform]=IOS")[1]["data"].to_a.each { |s| UI.message("Submission: #{s['attributes'].slice('state', 'submittedDate')}") }
+  end
+
+  desc "Fill in the App Store forms from fastlane/store and upload the screenshots. Doesn't submit anything."
+  lane :store do
+    call, must, link = app_store_connect
+    text = ->(name) { File.read(File.join(__dir__, name)).strip }
+    save = ->(type, target, attributes, more = {}) { must.(call.("Patch", "v1/#{type}/#{target}", { data: { type: type, id: target, attributes: attributes, **more } })) }
+    id = ENV.fetch("BUNDLE_ID")
+    app = must.(call.("Get", "v1/apps?filter[bundleId]=#{id}"))["data"].find { |a| a["attributes"]["bundleId"] == id }["id"]
+    versions = must.(call.("Get", "v1/apps/#{app}/appStoreVersions?limit=5"))["data"]
+    number = marketing_version
+    # A version taken back from review can be edited again, its number too.
+    open = %w[PREPARE_FOR_SUBMISSION DEVELOPER_REJECTED REJECTED METADATA_REJECTED INVALID_BINARY]
+    version = versions.find { |v| open.include?(v["attributes"]["appVersionState"]) }
+    version = save.("appStoreVersions", version["id"], { versionString: number })["data"] if version && version["attributes"]["versionString"] != number
+    # Apple refuses this until the version before is released or taken back.
+    version ||= must.(call.("Post", "v1/appStoreVersions", { data: { type: "appStoreVersions", attributes: { platform: "IOS", versionString: number, releaseType: "MANUAL" },
+                                                                     relationships: { app: link.("apps", app) } } }))["data"]
+    UI.user_error!("The open version is #{version['attributes']['versionString']}, but the app is #{number}.") unless version["attributes"]["versionString"] == number
+    version = version["id"]
+
+    # The owner releases it by hand, even after approval.
+    save.("appStoreVersions", version, { releaseType: "MANUAL", copyright: "#{Time.now.year} Monitor The Situation" })
+    # Content rights are left to the owner: the app shows other outlets' headlines, and only the owner can say they may.
+    page = must.(call.("Get", "v1/appStoreVersions/#{version}/appStoreVersionLocalizations"))["data"].find { |l| l["attributes"]["locale"] == "en-US" }["id"]
+    save.("appStoreVersionLocalizations", page, { description: text.("store/description.txt"), keywords: text.("store/keywords.txt"),
+                                                  promotionalText: text.("store/promotional_text.txt"), supportUrl: "#{PAGES}/SUPPORT.md" })
+
+    info = must.(call.("Get", "v1/apps/#{app}/appInfos"))["data"].find { |i| open.include?(i["attributes"]["state"]) }["id"]
+    must.(call.("Patch", "v1/appInfos/#{info}", { data: { type: "appInfos", id: info, relationships: {
+      primaryCategory: link.("appCategories", "NEWS"), secondaryCategory: link.("appCategories", "FINANCE")
+    } } }))
+    name = must.(call.("Get", "v1/appInfos/#{info}/appInfoLocalizations"))["data"].find { |l| l["attributes"]["locale"] == "en-US" }["id"]
+    save.("appInfoLocalizations", name, { subtitle: text.("store/subtitle.txt"), privacyPolicyUrl: "#{PAGES}/PRIVACY.md" })
+
+    # News can mention wars, weapons, drugs and crime, so those are marked as occasional.
+    age = must.(call.("Get", "v1/appInfos/#{info}/ageRatingDeclaration"))["data"]["id"]
+    never = %i[contests gamblingSimulated horrorOrFearThemes medicalOrTreatmentInformation profanityOrCrudeHumor sexualContentGraphicAndNudity sexualContentOrNudity
+               violenceCartoonOrFantasy violenceRealisticProlongedGraphicOrSadistic].to_h { |k| [k, "NONE"] }
+    sometimes = %i[alcoholTobaccoOrDrugUseOrReferences gunsOrOtherWeapons matureOrSuggestiveThemes violenceRealistic].to_h { |k| [k, "INFREQUENT"] }
+    no = %i[advertising ageAssurance datingAndRelationships gambling lootBox messagingAndChat parentalControls sharedLocation socialMedia
+            unrestrictedWebAccess userGeneratedContent].to_h { |k| [k, false] }
+    save.("ageRatingDeclarations", age, { **never, **sometimes, **no, healthOrWellnessTopics: false })
+
+    # Copies the contact details the owner already gave for TestFlight. They're never printed.
+    beta = must.(call.("Get", "v1/apps/#{app}/betaAppReviewDetail"))["data"]["attributes"]
+    review = beta.slice("contactFirstName", "contactLastName", "contactPhone", "contactEmail").merge(notes: text.("testflight/review_notes.txt"), demoAccountRequired: false)
+    code, old = call.("Get", "v1/appStoreVersions/#{version}/appStoreReviewDetail")
+    if code == 200 && old["data"]
+      save.("appStoreReviewDetails", old["data"]["id"], review)
+    else
+      must.(call.("Post", "v1/appStoreReviewDetails", { data: { type: "appStoreReviewDetails", attributes: review, relationships: { appStoreVersion: link.("appStoreVersions", version) } } }))
+    end
+
+    # Apple answers with an empty schedule when no price was ever picked.
+    _, prices = call.("Get", "v1/apps/#{app}/appPriceSchedule?include=manualPrices")
+    if (prices["included"] || []).any? { |p| p["type"] == "appPrices" }
+      UI.message("Price: already chosen")
+    else
+      free = must.(call.("Get", "v1/apps/#{app}/appPricePoints?filter[territory]=USA&limit=200"))["data"].find { |p| p["attributes"]["customerPrice"].to_f.zero? }["id"]
+      must.(call.("Post", "v1/appPriceSchedules", {
+        data: { type: "appPriceSchedules", relationships: { app: link.("apps", app), baseTerritory: link.("territories", "USA"),
+                                                             manualPrices: { data: [{ type: "appPrices", id: "${free}" }] } } },
+        included: [{ type: "appPrices", id: "${free}", attributes: { startDate: nil }, relationships: { appPricePoint: link.("appPricePoints", free) } }]
+      }))
+      UI.message("Price: free")
+    end
+    if call.("Get", "v1/apps/#{app}/appAvailabilityV2")[0] == 404
+      # Mainland China asks for licences that this app doesn't have. The EU asks for a trader status that the owner hasn't set yet.
+      without = %w[CHN AUT BEL BGR HRV CYP CZE DNK EST FIN FRA DEU GRC HUN IRL ITA LVA LTU LUX MLT NLD POL PRT ROU SVK SVN ESP SWE]
+      places = must.(call.("Get", "v1/territories?limit=200"))["data"].map { |t| t["id"] }
+      must.(call.("Post", "v2/appAvailabilities", {
+        data: { type: "appAvailabilities", attributes: { availableInNewTerritories: true },
+                relationships: { app: link.("apps", app), territoryAvailabilities: { data: places.map { |t| { type: "territoryAvailabilities", id: "${#{t}}" } } } } },
+        included: places.map { |t| { type: "territoryAvailabilities", id: "${#{t}}", attributes: { available: !without.include?(t) }, relationships: { territory: link.("territories", t) } } }
+      }))
+    end
+
+    build = must.(call.("Get", "v1/builds?filter[app]=#{app}&filter[processingState]=VALID&sort=-uploadedDate&limit=1"))["data"].first
+    must.(call.("Patch", "v1/appStoreVersions/#{version}/relationships/build", { data: { type: "builds", id: build["id"] } }))
+    UI.message("Build chosen: #{build['attributes']['version']}")
+
+    sets = must.(call.("Get", "v1/appStoreVersionLocalizations/#{page}/appScreenshotSets"))["data"].to_h { |x| [x["attributes"]["screenshotDisplayType"], x["id"]] }
+    Dir[File.join(__dir__, "../store-shots/store/*")].sort.each do |folder|
+      size = File.basename(folder)
+      set = sets[size] || must.(call.("Post", "v1/appScreenshotSets", { data: { type: "appScreenshotSets", attributes: { screenshotDisplayType: size },
+        relationships: { appStoreVersionLocalization: link.("appStoreVersionLocalizations", page) } } }))["data"]["id"]
+      old = must.(call.("Get", "v1/appScreenshotSets/#{set}/appScreenshots"))["data"].map { |x| x["id"] }
+      old.each { |x| must.(call.("Delete", "v1/appScreenshots/#{x}")) } # only this lane puts pictures here
+      Dir["#{folder}/*.jpg"].sort.each do |file|
+        bytes = File.binread(file)
+        shot = must.(call.("Post", "v1/appScreenshots", { data: { type: "appScreenshots", attributes: { fileName: File.basename(file), fileSize: bytes.bytesize },
+          relationships: { appScreenshotSet: link.("appScreenshotSets", set) } } }))["data"]
+        shot["attributes"]["uploadOperations"].each do |part|
+          uri = URI(part["url"])
+          request = Net::HTTP.const_get(part["method"].capitalize).new(uri, part["requestHeaders"].to_h { |h| [h["name"], h["value"]] })
+          request.body = bytes.byteslice(part["offset"], part["length"])
+          sent = Net::HTTP.start(uri.host, uri.port, use_ssl: true) { |http| http.request(request) }
+          UI.user_error!("#{file} didn't upload: #{sent.code}") unless sent.code.to_i.between?(200, 299)
+        end
+        save.("appScreenshots", shot["id"], { uploaded: true, sourceFileChecksum: Digest::MD5.hexdigest(bytes) })
+      end
+      waiting = nil
+      30.times do
+        waiting = must.(call.("Get", "v1/appScreenshotSets/#{set}/appScreenshots"))["data"].map { |x| x["attributes"]["assetDeliveryState"] }
+        break if waiting.all? { |x| %w[COMPLETE FAILED].include?(x["state"]) }
+        sleep 4
+      end
+      UI.message("#{size}: #{waiting.map { |x| x['state'] }.tally} #{waiting.flat_map { |x| x['errors'] || [] }}")
+      UI.user_error!("Apple refused some #{size} screenshots.") unless waiting.all? { |x| x["state"] == "COMPLETE" }
+    end
+    UI.success("The App Store forms are filled in. Nothing was submitted.")
+  end
+
+  desc "Send the filled-in App Store version to App Review. Only when the owner says so."
+  lane :submit do |options|
+    call, must, link = app_store_connect
+    id = ENV.fetch("BUNDLE_ID")
+    app = must.(call.("Get", "v1/apps?filter[bundleId]=#{id}"))["data"].find { |a| a["attributes"]["bundleId"] == id }["id"]
+    version = must.(call.("Get", "v1/apps/#{app}/appStoreVersions?limit=5"))["data"].find { |v| %w[PREPARE_FOR_SUBMISSION READY_FOR_REVIEW DEVELOPER_REJECTED].include?(v["attributes"]["appVersionState"]) }
+    UI.user_error!("No version is waiting to be submitted.") unless version
+    UI.user_error!("This version would go public by itself.") unless version["attributes"]["releaseType"] == "MANUAL"
+    number = marketing_version
+    UI.user_error!("The open version is #{version['attributes']['versionString']}, but the app is #{number}. Run the store lane.") unless version["attributes"]["versionString"] == number
+    build = must.(call.("Get", "v1/appStoreVersions/#{version['id']}/build"))["data"]
+    UI.message("Version #{number}, build #{build['attributes']['version']}")
+    rights = must.(call.("Get", "v1/apps/#{app}"))["data"]["attributes"]["contentRightsDeclaration"]
+    UI.user_error!("The owner still has to answer Content Rights in App Store Connect (App Information).") if rights.to_s.empty?
+    wanted = [["the app", :appStoreVersion, version]]
+
+    open = must.(call.("Get", "v1/reviewSubmissions?filter[app]=#{app}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW"))["data"].first
+    open ||= must.(call.("Post", "v1/reviewSubmissions", { data: { type: "reviewSubmissions", attributes: { platform: "IOS" }, relationships: { app: link.("apps", app) } } }))["data"]
+    # Apple only says what an item is when asked for it by name.
+    kinds = wanted.map { |x| x[1] }.uniq
+    held = lambda do
+      must.(call.("Get", "v1/reviewSubmissions/#{open['id']}/items?limit=50&include=#{kinds.join(',')}"))["data"].map { |i| kinds.map { |k| i.dig("relationships", k.to_s, "data", "id") }.compact.first }
+    end
+    before = held.()
+    wanted.each do |name, kind, item|
+      next if before.include?(item["id"])
+      code, = call.("Post", "v1/reviewSubmissionItems", { data: { type: "reviewSubmissionItems", relationships: { reviewSubmission: link.("reviewSubmissions", open["id"]), kind => link.(item["type"], item["id"]) } } })
+      UI.important("Apple didn't take #{name}.") unless code == 201
+    end
+    after = held.()
+    wanted.each { |name, _, item| UI.message("#{after.include?(item['id']) ? 'In' : 'MISSING'}: #{name} (was #{item['attributes'].values_at('state', 'appVersionState').compact.first})") }
+    UI.user_error!("The draft holds #{after.length} items, and #{wanted.length} should be in it. Nothing was sent.") unless after.sort_by(&:to_s) == wanted.map { |x| x[2]["id"] }.sort
+    if options[:draft]
+      UI.success("The draft is complete. Nothing was sent.")
+      next
+    end
+    sent = must.(call.("Patch", "v1/reviewSubmissions/#{open['id']}", { data: { type: "reviewSubmissions", id: open["id"], attributes: { submitted: true } } }))["data"]
+    UI.success("Sent to App Review: #{sent['attributes']['state']}")
+  end
+
+  desc "Put the app into a draft for App Review, without sending it."
+  lane :draft do
+    submit(draft: true)
+  end
+
+  desc "Take the waiting version back from App Review. Only when the owner says so."
+  lane :withdraw do
+    call, must, link = app_store_connect
+    id = ENV.fetch("BUNDLE_ID")
+    app = must.(call.("Get", "v1/apps?filter[bundleId]=#{id}"))["data"].find { |a| a["attributes"]["bundleId"] == id }["id"]
+    sent = must.(call.("Get", "v1/reviewSubmissions?filter[app]=#{app}&filter[platform]=IOS&filter[state]=WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES"))["data"]
+    UI.user_error!("Expected 1 submission, found #{sent.length}.") unless sent.length == 1
+    must.(call.("Patch", "v1/reviewSubmissions/#{sent.first['id']}", { data: { type: "reviewSubmissions", id: sent.first["id"], attributes: { canceled: true } } }))
+    state = nil
+    20.times do
+      state = must.(call.("Get", "v1/apps/#{app}/appStoreVersions?limit=5"))["data"].map { |v| v["attributes"].values_at("versionString", "appVersionState") }
+      break if state.none? { |_, x| %w[WAITING_FOR_REVIEW IN_REVIEW].include?(x) }
+      sleep 5
+    end
+    UI.success("Versions now: #{state}")
   end
 end

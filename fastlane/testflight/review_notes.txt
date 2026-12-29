@@ -1,0 +1,17 @@
+No account or sign-in is needed. The app needs an internet connection.
+
+What it does: the person builds boards of tiles on topics they follow. After each update the app writes a short report on what changed.
+
+How to test:
+1. Open the app and tap Start. Four boards are ready to use.
+2. Tap STR at the bottom, then tap "Ships and planes". The map shows live positions.
+3. Tap any headline to see the article page, then "Open article" to read it at the outlet.
+4. Tap + to make a board on another topic.
+
+Good to know:
+- News: headlines, short blurbs and links come from RSS feeds. Reading an article opens the outlet's own page. When the person opens an article page, the app reads that page once to write a summary on the device. Pages marked for subscribers are not summarized, and article text is not saved.
+- Prices are for information only. The app has no trading, accounts or payments, and gives no investment advice.
+- Ships and planes: open data from volunteer receivers (Open Waters AIS, AISHub and adsb.lol). The app doesn't show aircraft registrations or owners.
+- Summaries and reports use Apple's on-device Foundation Models when available. Without them, reports are written by fixed rules.
+- Contact email (optional, in Settings): the SEC and the Bureau of Labor Statistics ask automated requests to include one. It is stored on the device and sent only to them.
+- Background refresh checks boards for alerts the person has set up.
