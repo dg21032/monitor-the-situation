@@ -164,7 +164,14 @@ struct SampleTraffic: AircraftProviding, VesselProviding, TransitProviding {
     }
 
     func transits(passage: String) async throws -> [DailyTransits] {
-        (0..<420).map { (day: Int) -> DailyTransits in
+        // The open tracker has 30 days, through yesterday.
+        if Edition.isStore {
+            return (0..<30).map { (day: Int) -> DailyTransits in
+                let total = 17 + day / 5 + (day * 7919 + 131) % 7
+                return DailyTransits(date: Date.now.addingTimeInterval(Double(day - 30) * 86_400), total: total, tankers: total / 2)
+            }
+        }
+        return (0..<420).map { (day: Int) -> DailyTransits in
             let noise = Double((day * 7919 + 131) % 23) - 11
             let usual = 92 + sin(Double(day) / 40) * 6 + noise
             let level = day < 300 ? usual : min(usual, 22 + Double(day - 300) * 0.42 + noise * 0.4)
@@ -179,7 +186,7 @@ struct SampleArticles: ArticleProviding, ArticleSummarizing {
     func summary(title: String, body: String) async throws -> ArticleSummary? {
         ArticleSummary(gist: "Nine tankers crossed the strait overnight in one escorted group, the largest this month.",
                        points: ["Two naval vessels led the group and a third followed.", "Ship operators say more companies have asked to join the next crossing.",
-                                "Crossings are still well below last year's level."])
+                                "Crossings are still well below their usual level."])
     }
 }
 #endif
