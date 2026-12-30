@@ -40,15 +40,15 @@ final class ProTests: XCTestCase {
         session.clearTransactions()
         session.disableDialogs = true
         let store = ProStore()
-        await store.refresh()
-        XCTAssertFalse(store.isPro)
-
-        // On a simulator that just started, Apple's test store can have no products for a while.
+        // On a simulator that just started, Apple's test store can have no products for a while, or not answer at all.
+        // So this looks at the result instead of awaiting it.
         for _ in 0..<30 where store.offers.isEmpty {
-            await store.loadOffers()
-            if store.offers.isEmpty { try await Task.sleep(for: .seconds(2)) }
+            Task { await store.loadOffers() }
+            try await Task.sleep(for: .seconds(2))
         }
         try XCTSkipIf(store.offers.isEmpty, "Apple's test store did not start.")
+        await store.refresh()
+        XCTAssertFalse(store.isPro)
         XCTAssertEqual(store.offers.map(\.id), [ProStore.yearlyID, ProStore.monthlyID])
         XCTAssertEqual(store.offers.first?.trialDays, 7)
         XCTAssertEqual(store.offers.first?.saving, 33)
