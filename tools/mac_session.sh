@@ -39,9 +39,11 @@ pictures() {
   done
 }
 
+# macOS has no timeout command.
+limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 run_tests() { # destination file, then -only-testing arguments
   local file=$1; shift
-  xcodebuild test-without-building $project -destination "id=$D" "$@" CODE_SIGNING_ALLOWED=NO 2>&1 \
+  limit 1500 xcodebuild test-without-building $project -destination "id=$D" "$@" CODE_SIGNING_ALLOWED=NO 2>&1 \
     | grep -E " error: |Test skipped|Executed [0-9]+ tests|TEST EXECUTE" | sort -u | grep -v "with 0 failures" | head -80 >> "$file"
   grep -q "TEST EXECUTE SUCCEEDED" "$file"
 }
@@ -72,7 +74,13 @@ while :; do
     note "BUILD OK"; grep "warning:" build.log | grep -v appintents | sort -u | head -20 >> "$out/result.txt"
     publish "Built ${sha::7}"
     # The simulator starts after the first build, because both together starve this small Mac.
-    xcrun simctl list devices booted | grep -q "$D" || { xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" -b > /dev/null; note "SIMULATOR UP"; }
+    xcrun simctl list devices booted | grep -q "$D" || {
+      # A simulator sometimes never finishes starting. Erasing it and trying again usually helps.
+      limit 60 xcrun simctl boot "$D"
+      limit 420 xcrun simctl bootstatus "$D" -b > /dev/null || {
+        note "SIMULATOR STUCK"; limit 60 xcrun simctl shutdown "$D"; limit 60 xcrun simctl erase "$D"
+        limit 60 xcrun simctl boot "$D"; limit 420 xcrun simctl bootstatus "$D" -b > /dev/null; }
+      note "SIMULATOR UP"; publish "Simulator ${sha::7}"; }
     run_tests "$out/result.txt" -only-testing:MonitorTheSituationTests && passed=1
     note "TESTS DONE"; publish "Tested ${sha::7}"
     # [quick] is for uploading code that already passed: no pictures and no screen tests.
