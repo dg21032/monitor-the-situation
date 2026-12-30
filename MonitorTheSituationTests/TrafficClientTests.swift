@@ -35,6 +35,61 @@ final class TrafficClientTests: XCTestCase {
         }
     }
 
+    func testGulfTrackerShips() throws {
+        let json = """
+        [{"mmsi":6657476,"ais_mmsi":null,"name":"SHAHRIAR","ship_category":"Tug","length":732.0,"speed":9.8,"course":108.0,
+          "destination":null,"draught":0.0,"flag":"IR","latitude":26.2887,"longitude":56.18,"timestamp":"2027-01-15T07:30:00+00:00"},
+         {"mmsi":2,"ais_mmsi":422000000,"name":"HAMOR","ship_category":"Crude Oil Tanker","length":330,"speed":0,"destination":"CLASS B",
+          "latitude":26.34,"longitude":56.2,"timestamp":"2027-01-15T07:30:00+00:00"},
+         {"mmsi":3,"name":"FAR","latitude":10.0,"longitude":56.2,"timestamp":"2027-01-15T07:30:00+00:00"},
+         {"mmsi":4,"name":"OLD","latitude":26.3,"longitude":56.2,"timestamp":"2027-01-14T07:30:00+00:00"}, "junk"]
+        """
+        let region = try XCTUnwrap(TrafficRegion.preset("hormuz"))
+        let report = try GulfTracker.ships(Data(json.utf8), in: region, now: now)
+        XCTAssertEqual(report.vessels.map(\.id), ["site-6657476", "422000000"])
+        XCTAssertNil(report.vessels[0].lengthMeters, "732 meters is a mistake")
+        XCTAssertEqual(report.vessels[0].kind, .service)
+        XCTAssertEqual(report.vessels[1].kind, .tanker)
+        XCTAssertEqual(report.vessels[1].destination, "")
+        XCTAssertEqual(report.interval, 1800)
+    }
+
+    func testGulfTrackerCrossings() throws {
+        let json = """
+        [{"day":"2027-01-13","direction":"in_strait","ship_category":"Bulk Carrier","count":50},
+         {"day":"2027-01-13","direction":"inbound","ship_category":"Bulk Carrier","count":5},
+         {"day":"2027-01-13","direction":"outbound","ship_category":"LNG Tanker","count":2},
+         {"day":"2027-01-13","direction":"outbound","ship_category":"Tug","count":9},
+         {"day":"2027-01-15","direction":"outbound","ship_category":"Tanker","count":1}]
+        """
+        let days = try GulfTracker.crossings(Data(json.utf8), now: now)
+        XCTAssertEqual(days.map(\.total), [7], "Today, tugs and ships still in the strait are left out")
+        XCTAssertEqual(days.map(\.tankers), [2])
+    }
+
+    func testFinnishShips() throws {
+        let places = """
+        {"type":"FeatureCollection","features":[{"mmsi":230000001,"type":"Feature","geometry":{"type":"Point","coordinates":[25.1,59.9]},
+         "properties":{"mmsi":230000001,"sog":11.2,"cog":360.0,"navStat":0,"timestampExternal":1799999990000}}]}
+        """
+        let list = #"[{"mmsi":230000001,"name":"TEST@@","destination":"FIHEL","shipType":70,"draught":68,"referencePointA":100,"referencePointB":20}]"#
+        let report = try FinnishShips.decode(Data(places.utf8), details: FinnishShips.decodeDetails(Data(list.utf8)), now: now)
+        let ship = try XCTUnwrap(report.vessels.first)
+        XCTAssertEqual(ship.name, "TEST")
+        XCTAssertEqual(ship.kind, .cargo)
+        XCTAssertEqual(ship.lengthMeters, 120)
+        XCTAssertEqual(ship.draughtMeters, 6.8)
+        XCTAssertNil(ship.course)
+        XCTAssertEqual(ship.seenAt, now.addingTimeInterval(-10))
+    }
+
+    @MainActor func testKeptCrossingsGrowPastTheSourcesWindow() {
+        let day = Date(timeIntervalSince1970: 1_799_971_200)
+        let old = [DailyTransits(date: day.addingTimeInterval(-86_400), total: 3, tankers: 1), DailyTransits(date: day, total: 4, tankers: 1)]
+        let merged = TrafficStore.merged(old, [DailyTransits(date: day, total: 6, tankers: 2)])
+        XCTAssertEqual(merged.map(\.total), [3, 6])
+    }
+
     func testVesselDecoding() throws {
         let json = """
         {"type":"FeatureCollection","attribution":{"aishub":"Open Waters AIS. AISHub"},"features":[

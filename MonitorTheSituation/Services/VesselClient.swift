@@ -75,12 +75,12 @@ struct VesselClient: VesselProviding {
         }
     }
 
-    private static func flag(_ code: String?) -> String {
+    static func flag(_ code: String?) -> String {
         guard let code, code.count == 2 else { return "" }
         return Locale.current.localizedString(forRegionCode: code) ?? code
     }
 
-    private static func clean(_ text: String?) -> String {
+    static func clean(_ text: String?) -> String {
         (text ?? "").replacingOccurrences(of: "@", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

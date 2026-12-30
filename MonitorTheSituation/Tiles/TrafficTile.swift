@@ -201,11 +201,13 @@ private struct TransitChart: View {
             }
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { _ in
-                    AxisValueLabel(format: .dateTime.month(.abbreviated).year(.twoDigits)).font(.mtsCaption).foregroundStyle(Theme.muted)
+                    AxisValueLabel(format: points.count > 120 ? .dateTime.month(.abbreviated).year(.twoDigits) : .dateTime.month(.abbreviated).day()).font(.mtsCaption).foregroundStyle(Theme.muted)
                 }
             }
             .frame(height: 150)
-            Text("Counts run to \(latest) and arrive about a week late. Sources: UN Global Platform; IMF PortWatch (portwatch.imf.org), through Straits.")
+            Text(Edition.isStore
+                 ? "Cargo ships and tankers through \(latest), counted from their own signals. Ships that go dark are missed, so the real number is higher. Based on data from hormuz.data-tracking.net (CC BY 4.0)."
+                 : "Counts run to \(latest) and arrive about a week late. Sources: UN Global Platform; IMF PortWatch (portwatch.imf.org), through Straits.")
                 .font(.mtsCaption)
                 .foregroundStyle(Theme.muted)
         }
@@ -310,7 +312,7 @@ struct TrafficDetail: View {
             Hairline()
             summary(region, snapshot)
             Hairline()
-            if snapshot.transits.count > 30 {
+            if snapshot.transits.count >= 14 {
                 TransitChart(days: snapshot.transits)
                 Hairline()
             }
@@ -340,7 +342,8 @@ struct TrafficDetail: View {
 
     private func footnote(_ snapshot: TrafficStore.Snapshot) -> String {
         let credits = (snapshot.credits + ["Planes: adsb.lol (ODbL 1.0)."]).joined(separator: " ")
-        return "Heard by volunteer receivers, so gaps are normal, and a ship or plane can switch its transponder off or send a false position. Destinations are typed by the crew. \(credits)"
+        let start = Edition.isStore ? "Positions come from ground receivers" : "Heard by volunteer receivers"
+        return "\(start), so gaps are normal, and a ship or plane can switch its transponder off or send a false position. Destinations are typed by the crew. \(credits)"
     }
 
     private var filters: some View {

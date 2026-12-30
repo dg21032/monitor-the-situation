@@ -233,9 +233,6 @@ private struct AboutSection: View {
         DataSource("USGS", "Earthquakes", "https://earthquake.usgs.gov"),
         DataSource("NASA EONET", "Natural events", "https://eonet.gsfc.nasa.gov"),
         DataSource("adsb.lol", "Aircraft positions, open data under the ODbL 1.0 license", "https://adsb.lol"),
-        DataSource("Open Waters AIS", "Ship positions, with AISHub and volunteer receivers", "https://openwaters.io/ais/"),
-        DataSource("IMF PortWatch", "Daily ships through Hormuz, with UN Global Platform", "https://portwatch.imf.org"),
-        DataSource("Straits", "Republishes the PortWatch counts", "https://straits.live"),
         DataSource("GDELT Project", Edition.isStore ? "Story search and coverage volume" : "Coverage volume", "https://www.gdeltproject.org"),
         DataSource("Bureau of Labor Statistics", "Economic calendar", "https://www.bls.gov"),
         DataSource("Bureau of Economic Analysis", "Economic calendar", "https://www.bea.gov"),
@@ -243,11 +240,16 @@ private struct AboutSection: View {
     ]
     #if STORE_EDITION
     private static let editionSources = [
+        DataSource("Hormuz Tracker", "Ships at Hormuz and Bab el-Mandeb, and daily Hormuz crossings, CC BY 4.0", "https://hormuz.data-tracking.net"),
+        DataSource("Fintraffic", "Ships in the Gulf of Finland, CC BY 4.0, changed to fit this app", "https://www.digitraffic.fi/en/"),
         DataSource("US Treasury", "Daily yields", "https://home.treasury.gov"),
         DataSource("European Central Bank", "Daily reference exchange rates", "https://www.ecb.europa.eu"),
     ]
     #else
     private static let editionSources = [
+        DataSource("Open Waters AIS", "Ship positions, with AISHub and volunteer receivers", "https://openwaters.io/ais/"),
+        DataSource("IMF PortWatch", "Daily ships through Hormuz, with UN Global Platform", "https://portwatch.imf.org"),
+        DataSource("Straits", "Republishes the PortWatch counts", "https://straits.live"),
         DataSource("Yahoo Finance", "Prices and symbol search", "https://finance.yahoo.com"),
         DataSource("Google News", "Story search", "https://news.google.com"),
     ]

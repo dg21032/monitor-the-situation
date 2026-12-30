@@ -9,7 +9,9 @@ A BRIEF, NOT A FEED
 • Tap an article for a short summary written on your iPhone
 
 SHIPS, PLANES AND HAZARDS
-• Live ship and plane positions around straits and canals such as Hormuz, Suez and Panama
+• Ships at the Strait of Hormuz and Bab el-Mandeb, updated every 30 minutes, and live ships in the Gulf of Finland
+• Daily cargo ship and tanker crossings of Hormuz
+• Live planes over straits and canals such as Hormuz, Suez, Taiwan and Panama
 • See tankers at a glance, with flag, size, speed and destination
 • Earthquakes and natural events on a map
 
@@ -36,7 +38,7 @@ There's no account, no ads and no tracking. Your boards, holdings and notes stay
 GOOD TO KNOW
 • Summaries need Apple Intelligence. An AI on your iPhone writes them, so they can get things wrong
 • Rates are daily and prices may be delayed. Nothing here is investment advice
-• Ship and plane positions come from volunteer receivers, so gaps are normal. Don't use them for navigation or safety
+• Ship and plane positions come from ground receivers, so gaps are normal. Don't use them for navigation or safety
 • Company data and some release dates need a contact email, which the app sends only to the agencies that ask for it
 
 AWARENESS PRO

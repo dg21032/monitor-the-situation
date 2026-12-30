@@ -32,7 +32,11 @@ struct MonitorTheSituationApp: App {
         var coverage: any VolumeProviding = VolumeClient()
         var calendar: any CalendarProviding = CalendarClient()
         var articles = ArticleStore(client: ArticleClient(), summarizer: ArticleSummarizer())
+        #if STORE_EDITION
+        var liveTraffic = TrafficStore(aircraft: AircraftClient(), vessels: OpenVesselClient(), transits: OpenTransitClient())
+        #else
         var liveTraffic = TrafficStore(aircraft: AircraftClient(), vessels: VesselClient(), transits: TransitClient())
+        #endif
         #if DEBUG
         if SampleData.isOn {
             SampleData.prepare(.shared)
