@@ -14,6 +14,10 @@
 
 **A ship or plane is missing, or in the wrong place.** Positions come from volunteer receivers, and ships and planes can switch off their transponders or send false positions. Don't use the map for navigation or safety.
 
+**Why are there only planes at some straits?** The App Store version uses ship sources that allow commercial use. They cover Hormuz, Bab el-Mandeb and the Gulf of Finland.
+
+**Your data is shown here and shouldn't be.** Open an issue on this project, and the source can be switched off for everyone within about an hour.
+
 **Are prices live?** They may be delayed. Nothing in the app is investment advice.
 
 **How do I follow something new?** Tap + next to your boards, then type a topic or choose a template.

@@ -25,6 +25,7 @@ struct TrafficRegion: Identifiable, Codable, Hashable, Sendable {
         TrafficRegion(id: "panama", name: "Panama Canal", latitude: 9.1, longitude: -79.7, radius: 60, keywords: ["panama"], runsNorthSouth: true),
         TrafficRegion(id: "dover", name: "Strait of Dover", latitude: 51.0, longitude: 1.4, radius: 60, keywords: ["dover", "english channel"]),
         TrafficRegion(id: "gibraltar", name: "Strait of Gibraltar", latitude: 35.95, longitude: -5.6, radius: 70, keywords: ["gibraltar"]),
+        TrafficRegion(id: "baltic", name: "Gulf of Finland", latitude: 59.8, longitude: 25.2, radius: 120, keywords: ["baltic", "gulf of finland", "shadow fleet"]),
         TrafficRegion(id: "florida", name: "Florida Straits", latitude: 24.0, longitude: -81.5, radius: 150, keywords: ["florida strait", "cuba", "havana"]),
     ]
 
@@ -112,9 +113,11 @@ struct VesselReport: Sendable {
     var vessels: [Vessel]
     /// Credits the source asks to be shown with its data.
     var credits: [String]
+    /// Seconds until the source has something new.
+    var interval: TimeInterval = 120
 }
 
-/// IMF PortWatch counts for one UTC day. Published several days late.
+/// Ships through a passage on one UTC day: IMF PortWatch counts, or in the App Store edition the open tracker's.
 struct DailyTransits: Codable, Hashable, Identifiable, Sendable {
     var date: Date
     var total: Int

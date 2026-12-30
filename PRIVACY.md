@@ -19,7 +19,7 @@ To show live information, your iPhone asks the services listed in Settings direc
 - **News:** each feed on your boards gets a request. The words you follow go to the GDELT Project, or to Google News in some test versions. When you open an article page, your iPhone loads that page from the outlet. Pictures load from wherever the outlet keeps them.
 - **Rates and prices:** yields come from the US Treasury and exchange rates from the European Central Bank. If you add a Finnhub key, the stock symbols you follow go to Finnhub. Some test versions get prices from Yahoo Finance, which receives the symbols on your boards. Amounts and costs are never sent.
 - **Company and calendar data:** the company you look up goes to the SEC. Release dates come from the Bureau of Labor Statistics, the Bureau of Economic Analysis and the Federal Reserve. If you add a contact email, it goes only to the SEC and the Bureau of Labor Statistics, which ask for one.
-- **Ships, planes and hazards:** the region you picked goes to Open Waters and adsb.lol. Hormuz counts come from Straits. Hazards come from USGS and NASA. The app never uses your own location.
+- **Ships, planes and hazards:** the region you picked goes to adsb.lol. In the App Store version, ships and Hormuz counts come from hormuz.data-tracking.net and Fintraffic. In the test version, they come from Open Waters and Straits. The app also reads a short list from GitHub that says whether a ship source is switched off. Hazards come from USGS and NASA. The app never uses your own location.
 - **Maps:** Apple draws them. See [Apple's privacy policy](https://www.apple.com/legal/privacy/).
 
 These services have their own privacy policies.

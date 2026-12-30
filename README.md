@@ -31,9 +31,10 @@ To upload, put `[testflight]` (full) or `[appstore]` (store edition, with new st
 | News feed, media | RSS and Atom from each outlet, YouTube channel feeds | None |
 | Situation tracker | Google News RSS search | None |
 | Hazard map | USGS, NASA EONET | None |
-| Ships | Open Waters AIS, with AISHub | None |
+| Ships, test version | Open Waters AIS, with AISHub (non-commercial) | None |
+| Ships, App Store version | hormuz.data-tracking.net and Fintraffic, CC BY 4.0. `config/sources.json` on `main` can switch them off | None |
 | Planes | adsb.lol, ODbL 1.0 | None |
-| Daily ships through Hormuz | IMF PortWatch, through straits.live | None |
+| Daily ships through Hormuz | IMF PortWatch, through straits.live. App Store version: hormuz.data-tracking.net | None |
 | Coverage volume | GDELT | None |
 
 Yahoo's endpoint is undocumented and can change or stop. Its terms, and Google News RSS terms, are worth checking before any App Store release. To swap a source, write a new type for the matching protocol in `Core/Contracts.swift` and pass it in `App/MonitorTheSituationApp.swift`.

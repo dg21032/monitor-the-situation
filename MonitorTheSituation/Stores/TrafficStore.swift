@@ -70,7 +70,7 @@ final class TrafficStore {
 
     private func prepare(_ region: TrafficRegion) {
         guard snapshots[region.id] == nil else { return }
-        snapshots[region.id] = Snapshot(transits: disk.load("transits-" + region.id) ?? [],
+        snapshots[region.id] = Snapshot(transits: disk.load(Self.transitsKey + region.id) ?? [],
                                         history: disk.load("traffic-" + region.id) ?? [])
     }
 
@@ -122,6 +122,12 @@ final class TrafficStore {
             snapshots[region.id]?.vessels = Self.ordered(report.vessels)
             snapshots[region.id]?.credits = report.credits
             snapshots[region.id]?.vesselError = nil
+            dueAt["ships" + region.id] = Date.now.addingTimeInterval(report.interval)
+        } catch is ShipsUnavailable {
+            snapshots[region.id]?.vessels = nil
+            snapshots[region.id]?.credits = []
+            snapshots[region.id]?.vesselError = "Ship positions aren't available here, so only planes are shown."
+            dueAt["ships" + region.id] = Date.now.addingTimeInterval(3600)
         } catch is CancellationError {
             dueAt["ships" + region.id] = nil
         } catch {
@@ -134,13 +140,25 @@ final class TrafficStore {
         guard let passage = region.passage, claim("transits", region, every: 6 * 3600) else { return }
         do {
             let days = try await transitSource.transits(passage: passage)
-            snapshots[region.id]?.transits = days
-            disk.save(days, as: "transits-" + region.id)
+            // The open tracker only has the last 30 days, so older ones are kept here.
+            let kept = Edition.isStore ? Self.merged(snapshots[region.id]?.transits ?? [], days) : days
+            snapshots[region.id]?.transits = kept
+            disk.save(kept, as: Self.transitsKey + region.id)
         } catch is CancellationError {
             dueAt["transits" + region.id] = nil
         } catch {
             dueAt["transits" + region.id] = Date.now.addingTimeInterval(30 * 60)
         }
+    }
+
+    /// The two editions count differently, so their days are never mixed.
+    private static let transitsKey = Edition.isStore ? "crossings-" : "transits-"
+
+    /// New counts replace old ones for the same day. Two years are kept.
+    static func merged(_ old: [DailyTransits], _ new: [DailyTransits]) -> [DailyTransits] {
+        var days = Dictionary(old.map { ($0.date, $0) }, uniquingKeysWith: { (_: DailyTransits, b: DailyTransits) -> DailyTransits in b })
+        for day in new { days[day.date] = day }
+        return Array(days.values.sorted { $0.date < $1.date }.suffix(730))
     }
 
     private static func describe(_ error: Error) -> String {

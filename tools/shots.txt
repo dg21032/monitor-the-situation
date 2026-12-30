@@ -1,7 +1,1 @@
-pro 8 -sample YES -free YES -sheet pro
-settings 6 -sample YES -free YES -sheet settings
-themes 6 -sample YES -free YES -sheet themes
-new-board 6 -sample YES -free YES -sheet newBoard
-@fold open
-pro-open 8 -sample YES -free YES -sheet pro
-@fold close
+traffic 15 -board STR -module traffic

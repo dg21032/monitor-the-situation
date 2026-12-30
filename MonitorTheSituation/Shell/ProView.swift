@@ -30,7 +30,7 @@ struct ProView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     heading
                     features
-                    Text("Always free: following topics, the Brief, live ships and planes, hazards, article pages and notes. If Pro ends, you keep the boards and alerts you made.")
+                    Text("Always free: following topics, the Brief, ship and plane maps, hazards, article pages and notes. If Pro ends, you keep the boards and alerts you made.")
                         .font(.mtsBody)
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)

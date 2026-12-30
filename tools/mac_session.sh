@@ -39,10 +39,13 @@ pictures() {
   done
 }
 
+# macOS has no timeout command.
+limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 run_tests() { # destination file, then -only-testing arguments
   local file=$1; shift
-  xcodebuild test-without-building $project -destination "id=$D" "$@" CODE_SIGNING_ALLOWED=NO 2>&1 \
-    | grep -E " error: |Test skipped|Executed [0-9]+ tests|TEST EXECUTE" | sort -u | grep -v "with 0 failures" | head -80 >> "$file"
+  limit 1500 xcodebuild test-without-building $project -destination "id=$D" "$@" CODE_SIGNING_ALLOWED=NO \
+    -test-timeouts-enabled YES -default-test-execution-time-allowance 300 2>&1 \
+    | grep -E " error: |Test skipped|exceeded execution time|Executed [0-9]+ tests|TEST EXECUTE" | sort -u | grep -v "with 0 failures" | head -80 >> "$file"
   grep -q "TEST EXECUTE SUCCEEDED" "$file"
 }
 
@@ -72,7 +75,13 @@ while :; do
     note "BUILD OK"; grep "warning:" build.log | grep -v appintents | sort -u | head -20 >> "$out/result.txt"
     publish "Built ${sha::7}"
     # The simulator starts after the first build, because both together starve this small Mac.
-    xcrun simctl list devices booted | grep -q "$D" || { xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" -b > /dev/null; note "SIMULATOR UP"; }
+    xcrun simctl list devices booted | grep -q "$D" || {
+      # A simulator sometimes never finishes starting. Erasing it and trying again usually helps.
+      limit 60 xcrun simctl boot "$D"
+      limit 420 xcrun simctl bootstatus "$D" -b > /dev/null || {
+        note "SIMULATOR STUCK"; limit 60 xcrun simctl shutdown "$D"; limit 60 xcrun simctl erase "$D"
+        limit 60 xcrun simctl boot "$D"; limit 420 xcrun simctl bootstatus "$D" -b > /dev/null; }
+      note "SIMULATOR UP"; publish "Simulator ${sha::7}"; }
     run_tests "$out/result.txt" -only-testing:MonitorTheSituationTests && passed=1
     note "TESTS DONE"; publish "Tested ${sha::7}"
     # [quick] is for uploading code that already passed: no pictures and no screen tests.
@@ -83,6 +92,14 @@ while :; do
       xcodebuild build -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -derivedDataPath build-store \
         -destination 'generic/platform=iOS Simulator' $fast EDITION_FLAGS=STORE_EDITION > build.log 2>&1 && note "STORE BUILD OK" \
         || { passed=""; echo "STORE BUILD FAILED" >> "$out/result.txt"; grep "error:" build.log | sort -u | head -60 >> "$out/result.txt"; }
+      # What the open ship sources really send, to compare with the decoders.
+      for u in "hormuz.data-tracking.net/api/ships?limit=5000" "hormuz.data-tracking.net/api/bab/ships" \
+        "hormuz.data-tracking.net/api/crossings/daily/by_cat?days=30" \
+        "meri.digitraffic.fi/api/ais/v1/locations?latitude=59.8&longitude=25.2&radius=222&from=$(( ($(date +%s) - 3600) * 1000 ))" \
+        "meri.digitraffic.fi/api/ais/v1/vessels?from=$(( ($(date +%s) - 43200) * 1000 ))"; do
+        curl -sS --compressed -m 40 -A "MonitorTheSituation/1.0 (+https://github.com/dg21032/monitor-the-situation)" -w '\n%{http_code} %{size_download}\n' "https://$u" > one.json 2>&1
+        { echo "== $u"; head -c 900 one.json; echo; tail -n 1 one.json; grep -oE '"(mmsi|day)"' one.json | sort | uniq -c; } >> "$out/live.txt"; rm -f one.json
+      done
       publish "Store build ${sha::7}"
       [ -n "$passed" ] && [ -z "$quick" ] && bash tools/store_shots.sh "$out/store" "$hinge" >> "$out/shots.txt" 2>&1; publish "Store pictures ${sha::7}"
     fi
