@@ -37,12 +37,12 @@ final class TrafficClientTests: XCTestCase {
 
     func testGulfTrackerShips() throws {
         let json = """
-        [{"mmsi":6657476,"ais_mmsi":null,"name":"SHAHRIAR","ship_category":"Tug","length":732.0,"speed":9.8,"course":108.0,
+        [{"mmsi":"6657476","ais_mmsi":null,"name":"SHAHRIAR","ship_category":"Tug","length":732.0,"speed":9.8,"course":108.0,
           "destination":null,"draught":0.0,"flag":"IR","latitude":26.2887,"longitude":56.18,"timestamp":"2027-01-15T07:30:00+00:00"},
-         {"mmsi":2,"ais_mmsi":422000000,"name":"HAMOR","ship_category":"Crude Oil Tanker","length":330,"speed":0,"destination":"CLASS B",
+         {"mmsi":"2","ais_mmsi":"422000000","name":"HAMOR","ship_category":"Crude Oil Tanker","length":330,"speed":0,"destination":"CLASS B",
           "latitude":26.34,"longitude":56.2,"timestamp":"2027-01-15T07:30:00+00:00"},
-         {"mmsi":3,"name":"FAR","latitude":10.0,"longitude":56.2,"timestamp":"2027-01-15T07:30:00+00:00"},
-         {"mmsi":4,"name":"OLD","latitude":26.3,"longitude":56.2,"timestamp":"2027-01-14T07:30:00+00:00"}, "junk"]
+         {"mmsi":"3","name":"FAR","latitude":10.0,"longitude":56.2,"timestamp":"2027-01-15T07:30:00+00:00"},
+         {"mmsi":"4","name":"OLD","latitude":26.3,"longitude":56.2,"timestamp":"2027-01-14T07:30:00+00:00"}, "junk"]
         """
         let region = try XCTUnwrap(TrafficRegion.preset("hormuz"))
         let report = try GulfTracker.ships(Data(json.utf8), in: region, now: now)

@@ -71,8 +71,8 @@ enum GulfTracker {
     }
 
     private struct Ship: Decodable {
-        var id: Int
-        var radioID: Int?
+        var id: String
+        var radioID: String?
         var name: String?
         var latitude: Double
         var longitude: Double
@@ -93,10 +93,11 @@ enum GulfTracker {
 
         init(from decoder: Decoder) throws {
             let row = try decoder.container(keyedBy: Keys.self)
-            id = try row.decode(Int.self, forKey: .mmsi)
+            // Both numbers come as text.
+            id = try row.decode(String.self, forKey: .mmsi)
             latitude = try row.decode(Double.self, forKey: .latitude)
             longitude = try row.decode(Double.self, forKey: .longitude)
-            radioID = try? row.decode(Int.self, forKey: .radioID)
+            radioID = try? row.decode(String.self, forKey: .radioID)
             name = try? row.decode(String.self, forKey: .name)
             speed = try? row.decode(Double.self, forKey: .speed)
             course = try? row.decode(Double.self, forKey: .course)
@@ -120,7 +121,7 @@ enum GulfTracker {
             guard let seenAt = plain.date(from: stamp) ?? fractional.date(from: stamp),
                   now.timeIntervalSince(seenAt) < 6 * 3600 else { return nil }
             let destination = VesselClient.clean(ship.destination)
-            return Vessel(id: ship.radioID.map { String($0) } ?? "site-\(ship.id)", name: VesselClient.clean(ship.name), kind: kind(ship.category),
+            return Vessel(id: ship.radioID ?? "site-\(ship.id)", name: VesselClient.clean(ship.name), kind: kind(ship.category),
                           latitude: ship.latitude, longitude: ship.longitude,
                           speedKnots: ship.speed.flatMap { $0 < 102.3 ? $0 : nil },
                           course: ship.course.flatMap { $0 < 360 ? $0 : nil },
