@@ -23,6 +23,8 @@ for b in STR MKT FAV; do
   limit 60 xcrun simctl launch --terminate-running-process "$id" $APP -skipIntro YES -board $b > /dev/null; sleep 40
   limit 60 xcrun simctl io "$id" screenshot "$to/../shots/live-$b.png" > /dev/null 2>&1
 done
+limit 60 xcrun simctl launch --terminate-running-process "$id" $APP -skipIntro YES -board STR -module traffic > /dev/null; sleep 40
+limit 60 xcrun simctl io "$id" screenshot "$to/../shots/live-ships.png" > /dev/null 2>&1
 take $P 1-ships -board STR -module traffic
 take $P 2-situation -board STR
 take $P 3-brief -board STR -brief YES
