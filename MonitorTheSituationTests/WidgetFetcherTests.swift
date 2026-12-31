@@ -91,6 +91,26 @@ final class WidgetFetcherTests: XCTestCase {
         XCTAssertEqual(result.entry, before)
     }
 
+    func testABusySearchCostsOnlyItsOwnStories() async {
+        struct Quakes: HazardProviding {
+            func hazards() async throws -> [SignalItem] {
+                [SignalItem(id: "q", kind: .hazard, title: "M 6.1 earthquake, 40 km south of Hualien", sourceID: "usgs", sourceName: "USGS",
+                            publishedAt: Date(timeIntervalSince1970: 1_799_999_000), latitude: 23, longitude: 121, magnitude: 6.1)]
+            }
+        }
+        var board = board()
+        board.modules.append(Module(title: "Map", kind: .hazards))
+        var before = entry(board)
+        before.stories = [WidgetBook.Story(title: "Kept", status: "New", outlets: 1, isMoving: true)]
+        let fetcher = WidgetFetcher(feeds: Feeds(fails: true), market: Market(), hazards: Quakes(), vessels: Ships())
+        let result = await fetcher.load(WidgetRecipe(board: board, sources: [], previous: nil), onto: before, now: now)
+        XCTAssertEqual(result.entry.stories.count, 2)
+        XCTAssertEqual(result.entry.stories.last?.title, "Kept")
+        XCTAssertNil(result.entry.problem)
+        XCTAssertEqual(result.entry.updatedAt, now)
+        XCTAssertNil(result.recipe.previous, "Half a board is no baseline")
+    }
+
     func testAQuietSpellKeepsTheLastStories() async {
         let board = board()
         var before = entry(board)

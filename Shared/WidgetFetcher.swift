@@ -57,13 +57,13 @@ struct WidgetRecipe: Codable, Equatable, Sendable {
     }
 }
 
-/// Loads one board for its widgets, without the app. iOS gives a widget about 30 seconds, so everything stops at 20.
+/// Loads one board for its widgets, without the app. iOS gives a widget about 30 seconds, so everything stops at 18.
 actor WidgetFetcher {
     static let shared = WidgetFetcher()
 
     /// Several widgets can show the same board, and iOS can ask twice.
     static let freshFor: TimeInterval = 15 * 60
-    private static let limit: TimeInterval = 20
+    private static let limit: TimeInterval = 18
     /// The ship tracker has new positions every 30 minutes.
     private static let shipsFreshFor: TimeInterval = 30 * 60
 
@@ -127,38 +127,36 @@ actor WidgetFetcher {
 
     func load(_ recipe: WidgetRecipe, onto entry: WidgetBook.Entry, now: Date = .now) async -> (entry: WidgetBook.Entry, recipe: WidgetRecipe) {
         let hasStories = !recipe.storyModules.isEmpty
-        async let stories = Self.within(Self.limit) { () -> Result<[SignalItem], ServiceError>? in
-            guard hasStories else { return nil }
-            do { return .success(try await self.items(recipe)) } catch { return .failure(error as? ServiceError ?? .noData) }
-        }
+        async let stories = self.stories(recipe)
         async let prices = Self.within(Self.limit) { await self.quotes(Array(recipe.board.symbols.prefix(4))) }
         async let ships = Self.within(Self.limit) { await self.shipNote(recipe.board, entry: entry, now: now) }
 
         var next = entry
         var kept = recipe
         let quotes = await prices ?? [:]
-        var found: [SignalItem]?
-        next.problem = nil
-        switch await stories {
-        case .some(.some(.success(let items))): found = items
-        case .some(.some(.failure(let error))): next.problem = error == .badStatus(429) ? "Source busy" : "Couldn't load"
-        case .some(.none): break
-        case .none: next.problem = "Too slow"
-        }
-        Self.note("\(found?.count ?? -1) stories, \(quotes.count) prices")
-        if let found {
+        let found = await stories
+        Self.note("\(found.items.count) stories from \(found.loaded) of \(recipe.storyModules.count) modules, \(quotes.count) prices")
+        // A module that failed only shows when nothing else loaded either.
+        next.problem = found.loaded == 0 ? found.problem : nil
+        if found.loaded > 0 {
+            let isWhole = found.problem == nil
             let previous = recipe.previous
-            let fresh = Set(found.filter { $0.publishedAt > (previous?.createdAt ?? .distantPast) }.map(\.id))
-            let report = RulesAnalyzer().analyze(AnalysisInput(board: recipe.board, items: found, newItemIDs: fresh, sources: recipe.sources,
+            let since = max(previous?.createdAt ?? .distantPast, entry.updatedAt ?? .distantPast)
+            let fresh = Set(found.items.filter { $0.publishedAt > since }.map(\.id))
+            let report = RulesAnalyzer().analyze(AnalysisInput(board: recipe.board, items: found.items, newItemIDs: fresh, sources: recipe.sources,
                                                                quotes: Array(quotes.values), positions: [], previous: previous, now: now))
             // A quiet spell says nothing new, so what the widget showed stays.
             if !report.developments.isEmpty || entry.stories.isEmpty {
                 next.headline = report.headline
-                next.stories = WidgetBook.stories(report)
+                let new = WidgetBook.stories(report)
+                // Stories of a module that failed are still the latest known, so they follow the new ones.
+                let titles = Set(new.map(\.title))
+                next.stories = Array((new + (isWhole ? [] : entry.stories.filter { !titles.contains($0.title) })).prefix(5))
                 if previous != nil { next.newCount += fresh.count }
-                kept.previous = WidgetRecipe.trimmed(report)
+                // Compared with half a board, every story of the other half would look new next time.
+                if isWhole { kept.previous = WidgetRecipe.trimmed(report) }
             }
-            next.note = WidgetBook.quakeNote(found, now: now)
+            next.note = WidgetBook.quakeNote(found.items, now: now)
         }
         if !quotes.isEmpty { next.figures = WidgetBook.figures(recipe.board.symbols, quotes: quotes, else: entry.figures) }
         if recipe.board.modules.contains(where: { $0.kind == .traffic }) {
@@ -172,59 +170,82 @@ actor WidgetFetcher {
             }
         }
         // The time on the widget is the time of its stories. Without a story module, it's the time of its prices.
-        if found != nil || (!hasStories && !quotes.isEmpty) { next.updatedAt = now }
+        if found.loaded > 0 || (!hasStories && !quotes.isEmpty) { next.updatedAt = now }
         return (next, kept)
     }
 
     // MARK: Loading
 
-    /// Throws when any part failed, so a half-loaded board never replaces a whole one.
-    private func items(_ recipe: WidgetRecipe) async throws -> [SignalItem] {
+    /// Every module loads apart, so a slow or busy source costs only its own stories.
+    private func stories(_ recipe: WidgetRecipe) async -> (items: [SignalItem], loaded: Int, problem: String?) {
         let modules = recipe.storyModules
-        let needsAll = Edition.isStore && modules.contains { $0.kind == .situation }
-        let loaded = await sourceItems(recipe.sources)
-        Self.note("\(loaded?.count ?? 0) of \(recipe.sources.count) feeds")
-        if loaded == nil, modules.contains(where: { $0.kind == .feed || $0.kind == .media }) { throw ServiceError.offline }
-        let held = loaded ?? [:]
-
+        guard !modules.isEmpty else { return ([], 0, nil) }
+        // The feeds are shared, so they load once.
+        let feedTask = Task { await self.sourceItems(recipe.sources) ?? [:] }
         var byID: [String: SignalItem] = [:]
-        for module in modules {
-            var part: [SignalItem] = []
-            switch module.kind {
-            case .feed, .media:
-                part = recipe.sources(of: module).flatMap { held[$0.id] ?? [] }
-                let terms = module.kind == .media ? TermMatch.terms(in: module.config.query) : []
-                if !terms.isEmpty { part = part.filter { TermMatch.matches($0, terms) } }
-            case .situation where !module.config.query.isEmpty:
-                do {
-                    part = try await feeds.search(module.config.query)
-                } catch {
-                    Self.note("search failed: \(error)")
-                    throw error
-                }
-                if needsAll {
-                    let terms = TermMatch.terms(in: module.config.query)
-                    part += held.values.joined().filter { (item: SignalItem) -> Bool in
-                        item.publishedAt > Date.now.addingTimeInterval(-7 * 86_400) && TermMatch.matches(item, terms)
+        var loaded = 0
+        var problem: String?
+        await withTaskGroup(of: (items: [SignalItem]?, problem: String?).self) { group in
+            for module in modules {
+                group.addTask {
+                    let result = await Self.within(Self.limit) { () -> Result<[SignalItem], Error> in
+                        do { return .success(try await self.items(module, recipe, feeds: feedTask)) } catch { return .failure(error) }
+                    }
+                    switch result {
+                    case .success(let items): return (items, nil)
+                    case .failure(let error):
+                        Self.note("\(module.kind.rawValue) failed: \(error)")
+                        return (nil, (error as? ServiceError) == .badStatus(429) ? "Source busy" : "Couldn't load")
+                    case nil:
+                        Self.note("\(module.kind.rawValue) too slow")
+                        return (nil, "Too slow")
                     }
                 }
-            case .hazards:
-                do {
-                    part = try await hazards.hazards()
-                } catch {
-                    Self.note("hazards failed: \(error)")
-                    throw error
-                }
-            default:
-                break
             }
-            for item in part { byID[item.id] = item }
+            for await part in group {
+                if let items = part.items {
+                    loaded += 1
+                    for item in items { byID[item.id] = item }
+                } else {
+                    problem = part.problem
+                }
+            }
         }
+        feedTask.cancel()
         let muted = recipe.board.mutedTerms.map { $0.lowercased() }.filter { !$0.isEmpty }
         let kept = byID.values.filter { muted.isEmpty || !TermMatch.matches($0, muted) }
-        return Array(kept.sorted { (a: SignalItem, b: SignalItem) -> Bool in
+        let newestFirst = kept.sorted { (a: SignalItem, b: SignalItem) -> Bool in
             a.publishedAt != b.publishedAt ? a.publishedAt > b.publishedAt : a.id < b.id
-        }.prefix(300))
+        }
+        return (Array(newestFirst.prefix(300)), loaded, problem)
+    }
+
+    private func items(_ module: Module, _ recipe: WidgetRecipe, feeds shared: Task<[String: [SignalItem]], Never>) async throws -> [SignalItem] {
+        let terms = TermMatch.terms(in: module.config.query)
+        switch module.kind {
+        case .feed, .media:
+            let held = await shared.value
+            let lists = recipe.sources(of: module).compactMap { held[$0.id] }
+            guard !lists.isEmpty else { throw ServiceError.offline }
+            let all = lists.flatMap { $0 }
+            return module.kind == .feed || terms.isEmpty ? all : all.filter { TermMatch.matches($0, terms) }
+        case .situation:
+            guard Edition.isStore else { return try await feeds.search(module.config.query) }
+            async let found = feeds.search(module.config.query)
+            let own = await shared.value.values.joined().filter { (item: SignalItem) -> Bool in
+                item.publishedAt > Date.now.addingTimeInterval(-7 * 86_400) && TermMatch.matches(item, terms)
+            }
+            do {
+                return try await found + own
+            } catch {
+                if own.isEmpty { throw error }
+                return own
+            }
+        case .hazards:
+            return try await hazards.hazards()
+        default:
+            return []
+        }
     }
 
     /// By source. Nil when none loaded.

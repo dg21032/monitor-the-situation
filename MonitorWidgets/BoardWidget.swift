@@ -58,7 +58,9 @@ struct BoardProvider: AppIntentTimelineProvider {
         let isLarge = context.family == .systemMedium || context.family == .systemLarge
         let before = entry(configuration, fallback: false)
         if let board = before.board, !isLarge || before.book.hasPro == true { await WidgetFetcher.shared.refresh(board.id) }
-        return Timeline(entries: [entry(configuration, fallback: false)], policy: .after(.now.addingTimeInterval(30 * 60)))
+        let after = entry(configuration, fallback: false)
+        let minutes: Double = after.board?.problem == nil ? 30 : 10
+        return Timeline(entries: [after], policy: .after(.now.addingTimeInterval(minutes * 60)))
     }
 
     private func entry(_ configuration: ChooseBoardIntent, fallback: Bool) -> BoardTimelineEntry {
