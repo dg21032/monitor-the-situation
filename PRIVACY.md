@@ -26,7 +26,7 @@ These services have their own privacy policies.
 
 ## Notifications and calendar
 
-Alerts are created on your iPhone. Widgets show headlines, prices and ship counts from your boards, also on the Lock Screen if you add one there. They never show holdings or notes. If you add a release date to your calendar, Apple's own form saves it, and the app can't read your calendar.
+Alerts are created on your iPhone. Widgets show headlines, prices and ship counts from your boards, also on the Lock Screen if you add one there. They never show holdings or notes. Widgets refresh by themselves, from the same sources as the app. If you add a release date to your calendar, Apple's own form saves it, and the app can't read your calendar.
 
 ## Awareness Pro
 

@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -100,14 +101,18 @@ struct BoardWidgetView: View {
                 .lineLimit(5)
                 .minimumScaleFactor(0.85)
             Spacer(minLength: 0)
-            if let figure = entry.figures.first {
-                figureRow(figure)
-            } else {
-                age(entry)
+            HStack(alignment: .bottom, spacing: 4) {
+                if let figure = entry.figures.first {
+                    figureRow(figure)
+                    Spacer(minLength: 0)
+                    refresh(entry, showsTime: false)
+                } else {
+                    refresh(entry, showsTime: true)
+                    Spacer(minLength: 0)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .accessibilityElement(children: .combine)
     }
 
     private func panel(_ entry: WidgetBook.Entry, storyLimit: Int, figureLimit: Int) -> some View {
@@ -119,7 +124,7 @@ struct BoardWidgetView: View {
                     .foregroundStyle(color(paint.ink))
                     .lineLimit(1)
                 Spacer(minLength: 0)
-                age(entry)
+                refresh(entry, showsTime: true)
             }
             Rectangle().fill(color(paint.line)).frame(height: 1)
             if entry.stories.isEmpty {
@@ -151,6 +156,22 @@ struct BoardWidgetView: View {
             .padding(.vertical, 2)
             .background(color(paint.accent))
             .widgetAccentable()
+    }
+
+    /// Loads the board without opening the app. The time next to it dims until the new stories are in.
+    private func refresh(_ entry: WidgetBook.Entry, showsTime: Bool) -> some View {
+        Button(intent: RefreshBoardIntent(entry.id)) {
+            HStack(spacing: 5) {
+                if showsTime { age(entry).invalidatableContent() }
+                Image(systemName: "arrow.clockwise").font(.system(size: 12, weight: .semibold)).foregroundStyle(color(paint.ink))
+            }
+            .padding(.leading, showsTime ? 0 : 14)
+            .frame(minHeight: 36)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -10)
+        .accessibilityLabel("Refresh \(entry.name)")
     }
 
     private func age(_ entry: WidgetBook.Entry) -> some View {

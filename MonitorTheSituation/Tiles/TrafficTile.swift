@@ -2,8 +2,17 @@ import SwiftUI
 import MapKit
 import Charts
 
-extension Module {
-    var trafficRegion: TrafficRegion { TrafficRegion.preset(config.query) ?? TrafficRegion.all[0] }
+extension TrafficText {
+    static func counts(_ snapshot: TrafficStore.Snapshot) -> String {
+        var parts: [String] = []
+        if let vessels = snapshot.vessels {
+            let tankers = vessels.filter { $0.kind == .tanker }.count
+            parts.append(vessels.count == 1 ? "1 ship" : "\(vessels.count) ships")
+            if tankers > 0 { parts.append(tankers == 1 ? "1 tanker" : "\(tankers) tankers") }
+        }
+        if let aircraft = snapshot.aircraft { parts.append(aircraft.count == 1 ? "1 plane" : "\(aircraft.count) planes") }
+        return parts.joined(separator: ", ")
+    }
 }
 
 private enum TrafficFilter: String, CaseIterable, Identifiable {
@@ -102,66 +111,6 @@ private struct AircraftMarker: View {
             .padding(4)
             .overlay { if isSelected { Rectangle().strokeBorder(Theme.ink, lineWidth: 1.5) } }
             .accessibilityLabel(TrafficText.title(aircraft))
-    }
-}
-
-enum TrafficText {
-    static func title(_ vessel: Vessel) -> String { vessel.name.isEmpty ? "Ship \(vessel.id)" : vessel.name }
-    static func title(_ aircraft: Aircraft) -> String { aircraft.callsign.isEmpty ? "No callsign" : aircraft.callsign }
-
-    static func identity(_ vessel: Vessel) -> String {
-        var parts = [vessel.kind.label]
-        if !vessel.flag.isEmpty { parts.append("\(vessel.flag) flag") }
-        if let length = vessel.lengthMeters { parts.append("\(Int(length.rounded())) m long") }
-        if let draught = vessel.draughtMeters {
-            parts.append("draught \(draught.formatted(.number.precision(.fractionLength(1)))) m")
-        }
-        return parts.joined(separator: ", ")
-    }
-
-    static func movement(_ vessel: Vessel) -> String {
-        var parts: [String] = []
-        if !vessel.status.isEmpty { parts.append(vessel.status) }
-        if let speed = vessel.speedKnots { parts.append("\(speed.formatted(.number.precision(.fractionLength(1)))) kn") }
-        if vessel.isMoving, let course = vessel.course { parts.append(compass(course)) }
-        parts.append(Fmt.age(vessel.seenAt))
-        return parts.joined(separator: "  ")
-    }
-
-    static func movement(_ aircraft: Aircraft) -> String {
-        var parts: [String] = []
-        if aircraft.isOnGround {
-            parts.append("On the ground")
-        } else if let altitude = aircraft.altitudeFeet {
-            parts.append("\(Int(altitude).formatted()) ft")
-        }
-        if let speed = aircraft.speedKnots { parts.append("\(Int(speed.rounded())) kn") }
-        if let track = aircraft.track { parts.append(compass(track)) }
-        return parts.joined(separator: "  ")
-    }
-
-    static func compass(_ degrees: Double) -> String {
-        let names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
-        let turn = (degrees.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
-        return names[Int((turn / 45).rounded()) % 8]
-    }
-
-    /// Transit days are UTC days.
-    static func utcDay(_ date: Date) -> String {
-        var style = Date.FormatStyle.dateTime.month(.abbreviated).day()
-        style.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
-        return date.formatted(style)
-    }
-
-    static func counts(_ snapshot: TrafficStore.Snapshot) -> String {
-        var parts: [String] = []
-        if let vessels = snapshot.vessels {
-            let tankers = vessels.filter { $0.kind == .tanker }.count
-            parts.append(vessels.count == 1 ? "1 ship" : "\(vessels.count) ships")
-            if tankers > 0 { parts.append(tankers == 1 ? "1 tanker" : "\(tankers) tankers") }
-        }
-        if let aircraft = snapshot.aircraft { parts.append(aircraft.count == 1 ? "1 plane" : "\(aircraft.count) planes") }
-        return parts.joined(separator: ", ")
     }
 }
 

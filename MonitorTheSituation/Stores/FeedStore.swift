@@ -480,28 +480,6 @@ final class FeedStore {
 
     // MARK: Matching
 
-    /// Splits "a OR b" into lowercase terms.
-    nonisolated static func terms(in query: String) -> [String] {
-        query.components(separatedBy: " OR ")
-            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " \"")).lowercased() }
-            .filter { !$0.isEmpty }
-    }
-
-    /// True when every word of any term appears in the title or summary.
-    nonisolated static func matches(_ item: SignalItem, _ terms: [String]) -> Bool {
-        let text = (item.title + " " + item.summary).lowercased()
-        let words = Set(text.split { !($0.isLetter || $0.isNumber) }.map(String.init))
-        return terms.contains { term in
-            let parts = term.lowercased().split { !($0.isLetter || $0.isNumber) }.map(String.init)
-            let long = parts.filter { $0.count > 2 }
-            let needed = long.isEmpty ? parts : long
-            return !needed.isEmpty && needed.allSatisfy { part in words.contains { isForm($0, of: part) } }
-        }
-    }
-
-    /// Whole words only, so "war" does not match "software". Longer words may end differently: Iran, Iranian.
-    nonisolated private static func isForm(_ word: String, of part: String) -> Bool {
-        if word == part || word == part + "s" { return true }
-        return part.count >= 4 && word.hasPrefix(part) && word.count <= part.count + 3
-    }
+    nonisolated static func terms(in query: String) -> [String] { TermMatch.terms(in: query) }
+    nonisolated static func matches(_ item: SignalItem, _ terms: [String]) -> Bool { TermMatch.matches(item, terms) }
 }

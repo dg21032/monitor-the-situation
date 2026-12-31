@@ -52,9 +52,13 @@ struct BoardProvider: AppIntentTimelineProvider {
         return shown
     }
 
-    /// The app asks for a reload whenever a board changes, so there is only one entry.
+    /// Loads the board unless that happened in the last 15 minutes, then asks iOS to come back. iOS decides when it really does,
+    /// and allows a widget some 40 to 70 of these a day.
     func timeline(for configuration: ChooseBoardIntent, in context: Context) async -> Timeline<BoardTimelineEntry> {
-        Timeline(entries: [entry(configuration, fallback: false)], policy: .after(.now.addingTimeInterval(60 * 60)))
+        let isLarge = context.family == .systemMedium || context.family == .systemLarge
+        let before = entry(configuration, fallback: false)
+        if let board = before.board, !isLarge || before.book.hasPro == true { await WidgetFetcher.shared.refresh(board.id) }
+        return Timeline(entries: [entry(configuration, fallback: false)], policy: .after(.now.addingTimeInterval(30 * 60)))
     }
 
     private func entry(_ configuration: ChooseBoardIntent, fallback: Bool) -> BoardTimelineEntry {

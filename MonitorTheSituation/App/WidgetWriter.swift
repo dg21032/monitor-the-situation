@@ -2,13 +2,33 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-/// Copies what the boards show into the folder the widgets read, and asks for a redraw when it changed.
+/// Hands the widgets what the boards show and how to load it, and asks for a redraw when something changed.
 @MainActor
 final class WidgetWriter {
     private var last: WidgetBook?
+    private var recipes: [UUID: WidgetRecipe] = [:]
 
-    func write(boards: [Board], feed: FeedStore, traffic: TrafficStore) {
-        var book = WidgetBook(boards: boards.map { entry($0, feed: feed, traffic: traffic) })
+    func write(boards: [Board], feed: FeedStore, traffic: TrafficStore, sources: [FeedSource]) {
+        let held = Dictionary((SharedBox.load()?.boards ?? []).map { ($0.id, $0) }, uniquingKeysWith: { (a: WidgetBook.Entry, _: WidgetBook.Entry) -> WidgetBook.Entry in a })
+        var entries: [WidgetBook.Entry] = []
+        for board in boards {
+            let own = entry(board, feed: feed, traffic: traffic)
+            let state = feed.state(board.id)
+            // A widget may have loaded this board after the app last did.
+            let isBehind = held[board.id].map { ($0.updatedAt ?? .distantPast) > (state.refreshedAt ?? .distantPast) } ?? false
+            entries.append(isBehind ? Self.renamed(held[board.id] ?? own, board) : own)
+            let previous = isBehind ? SharedBox.recipe(board.id)?.previous ?? state.reports.first : state.reports.first
+            let recipe = WidgetRecipe(board: board, sources: sources, previous: previous)
+            if recipes[board.id] != recipe {
+                recipes[board.id] = recipe
+                SharedBox.save(recipe)
+            }
+        }
+        for id in Set(held.keys).subtracting(boards.map(\.id)) {
+            SharedBox.removeRecipe(id)
+            recipes[id] = nil
+        }
+        var book = WidgetBook(boards: entries)
         book.dark = paint(.dark)
         book.light = paint(.light)
         book.appearance = UserDefaults.standard.string(forKey: "appearance") ?? "dark"
@@ -19,21 +39,21 @@ final class WidgetWriter {
         WidgetCenter.shared.reloadTimelines(ofKind: "board")
     }
 
+    private static func renamed(_ entry: WidgetBook.Entry, _ board: Board) -> WidgetBook.Entry {
+        var next = entry
+        next.name = board.name
+        next.code = board.code
+        return next
+    }
+
     func entry(_ board: Board, feed: FeedStore, traffic: TrafficStore) -> WidgetBook.Entry {
         let state = feed.state(board.id)
         let report = state.reports.first
-        let stories = (report?.developments ?? []).prefix(5).map { (story: Development) -> WidgetBook.Story in
-            WidgetBook.Story(title: story.title, status: story.status.label, outlets: story.sourceNames.count,
-                             isMoving: story.status == .new || story.status == .escalating)
-        }
-        let figures = board.symbols.compactMap { feed.quotes[$0] }.prefix(4).map { (quote: Quote) -> WidgetBook.Figure in
-            WidgetBook.Figure(name: WorldMarkets.name(quote.symbol) ?? quote.symbol, value: Fmt.price(quote.price),
-                              change: WorldMarkets.changeText(quote), direction: quote.change)
-        }
         let isUnread = feed.hasUnread(board.id)
         return WidgetBook.Entry(id: board.id, name: board.name, code: board.code, updatedAt: state.refreshedAt,
                                 headline: report?.headline ?? "Nothing loaded yet.", newCount: isUnread ? (report?.newItemCount ?? 0) : 0,
-                                stories: Array(stories), figures: Array(figures), note: note(board, state: state, traffic: traffic))
+                                stories: WidgetBook.stories(report), figures: WidgetBook.figures(board.symbols, quotes: feed.quotes),
+                                note: note(board, state: state, traffic: traffic))
     }
 
     /// Ships and planes, or the strongest quake of the last day.
@@ -45,11 +65,7 @@ final class WidgetWriter {
                                                     history: held.history, transits: held.transits)
             return (findings.first { $0.isUnusual } ?? findings.first { $0.id == "tankers" })?.text ?? ""
         }
-        let quakes = state.items.filter { (item: SignalItem) -> Bool in
-            item.magnitude != nil && item.publishedAt > Date.now.addingTimeInterval(-86_400)
-        }
-        let strongest = quakes.max { (a: SignalItem, b: SignalItem) -> Bool in (a.magnitude ?? 0) < (b.magnitude ?? 0) }
-        return strongest.map { "Strongest today: \($0.title)" } ?? ""
+        return WidgetBook.quakeNote(state.items)
     }
 
     private func paint(_ style: UIUserInterfaceStyle) -> WidgetBook.Paint {

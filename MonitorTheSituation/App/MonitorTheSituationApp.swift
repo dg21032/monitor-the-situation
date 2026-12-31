@@ -60,7 +60,7 @@ struct MonitorTheSituationApp: App {
         feed.onRefresh = { [weak feed] (board: Board) in
             guard let feed else { return }
             alerts.refreshed(board: board, feed: feed)
-            widgets.write(boards: boards.boards, feed: feed, traffic: traffic)
+            widgets.write(boards: boards.boards, feed: feed, traffic: traffic, sources: library.sources)
         }
         alerts.trafficFindings = { (id: String) -> [TrafficFinding] in await traffic.findingsNow(id) }
         alerts.boardHolding = { (symbol: String) -> UUID? in
@@ -94,13 +94,13 @@ struct MonitorTheSituationApp: App {
                 .tint(Theme.ink)
         }
         .onChange(of: ProStore.shared.isPro) { (_: Bool, _: Bool) in
-            widgets.write(boards: boards.boards, feed: feed, traffic: traffic)
+            widgets.write(boards: boards.boards, feed: feed, traffic: traffic, sources: library.sources)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 BackgroundRefresh.schedule()
                 // Reading a board, renaming it or changing the theme shows on the widgets too.
-                widgets.write(boards: boards.boards, feed: feed, traffic: traffic)
+                widgets.write(boards: boards.boards, feed: feed, traffic: traffic, sources: library.sources)
             }
         }
         .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) { [boards, feed, alerts] in

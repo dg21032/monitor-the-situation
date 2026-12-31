@@ -15,7 +15,7 @@ struct SettingsView: View {
                     entry("Alerts", symbol: "bell", sheet: .alerts)
                 }
                 Section("Widgets") {
-                    Text("Touch and hold your Home Screen or Lock Screen to add a board as a widget. To pick another board, touch and hold the widget and choose Edit. Medium and large ones are part of Awareness Pro.")
+                    Text("Touch and hold your Home Screen or Lock Screen to add a board as a widget. To pick another board, touch and hold the widget and choose Edit. Widgets update about every 30 minutes, when iOS allows it. On the Home Screen, tap the arrow to update one now. Medium and large ones are part of Awareness Pro.")
                         .font(.mtsBody)
                 }
                 .textCase(nil)

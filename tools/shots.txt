@@ -1,1 +1,2 @@
-traffic 15 -board STR -module traffic
+widgets 6 -widgets YES
+settings 6 -sample YES -sheet settings

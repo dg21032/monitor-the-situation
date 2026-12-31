@@ -66,7 +66,7 @@ Size: S is under 250 lines, M is 250 to 600, L is more.
 - **Sees:** One board's headline, status and report time.
 - **Why:** A glance.
 - **Touches:** new widget target; `DiskStore` location; signing.
-- **Limit:** iOS limits widget updates, so a widget can be an hour or more behind. Built: the app shares what widgets show through one keychain item.
+- **Limit:** iOS limits widget updates, so a widget can be an hour or more behind. Built: widgets load their board by themselves about every 30 minutes, or when someone taps refresh (`Shared/WidgetFetcher.swift`). The app hands them each board's topics and feeds through the keychain.
 
 ## Not worth doing
 

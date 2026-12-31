@@ -51,6 +51,6 @@ The Stream shows reports and dumps in turn, newest first.
 ## Not in this version
 
 - Background refresh and push alerts. Boards refresh only while the app is open.
-- Home Screen widgets, iCloud sync, brokerage account linking.
+- iCloud sync, brokerage account linking.
 
 See `docs/ARCHITECTURE.md` for structure and rules.
