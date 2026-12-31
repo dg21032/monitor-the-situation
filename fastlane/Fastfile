@@ -19,6 +19,12 @@ def app_store_connect
     json = response.body.to_s.empty? ? {} : JSON.parse(response.body)
     UI.message("#{method} #{path.split('?').first} #{response.code}")
     (json["errors"] || []).each { |e| UI.important("  #{e['code']}: #{e['detail']} #{e['source']}") }
+    # What is really wrong with something Apple refuses to review.
+    (json["errors"] || []).each do |e|
+      (e.dig("meta", "associatedErrors") || {}).each do |where, list|
+        list.each { |x| UI.important("    #{where.split('/').last(2).first}: #{x['code']}: #{x['detail']}") }
+      end
+    end
     [response.code.to_i, json]
   end
   must = lambda do |result|
