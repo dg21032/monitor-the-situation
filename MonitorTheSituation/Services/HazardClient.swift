@@ -34,7 +34,7 @@ struct HazardClient: HazardProviding {
                        decode: @Sendable (Data) throws -> [SignalItem]) async -> Result<[SignalItem], Error> {
         guard let url = URL(string: address) else { return .failure(ServiceError.badURL) }
         do {
-            let data = try await http.data(url)
+            let data = try await http.data(url, timeout: 10)
             return .success(try decode(data))
         } catch {
             return .failure(error)

@@ -1,2 +1,1 @@
-widgets 6 -widgets YES
-settings 6 -sample YES -sheet settings
+fav 10 -board FAV

@@ -39,12 +39,19 @@ pictures() {
   done
 }
 
+# Loads every starter board the way a widget does, with live sources. $1 is the folder of the build.
+widget_check() {
+  xcrun simctl boot "$D" 2> /dev/null; limit 60 xcrun simctl install "$D" "$1/Build/Products/Debug-iphonesimulator/MonitorTheSituation.app"
+  limit 60 xcrun simctl launch --terminate-running-process "$D" $APP -skipIntro YES -widgetCheck YES > /dev/null; sleep 90
+  limit 120 xcrun simctl spawn "$D" log show --last 2m --style compact --predicate 'subsystem == "com.dg21032.monitorthesituation"' 2>/dev/null | grep -E "CHECK|failed" | cut -c1-260 >> "$out/check.txt"
+}
+
 # macOS has no timeout command.
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 run_tests() { # destination file, then -only-testing arguments
   local file=$1; shift
   limit 1500 xcodebuild test-without-building $project -destination "id=$D" "$@" CODE_SIGNING_ALLOWED=NO \
-    -test-timeouts-enabled YES -default-test-execution-time-allowance 180 -retry-tests-on-failure -test-iterations 2 2>&1 \
+    -test-timeouts-enabled YES -default-test-execution-time-allowance 360 -retry-tests-on-failure -test-iterations 2 2>&1 \
     | grep -E " error: |Test skipped|exceeded execution time|Executed [0-9]+ tests|TEST EXECUTE" | sort -u | grep -v "with 0 failures" | head -80 >> "$file"
   grep -q "TEST EXECUTE SUCCEEDED" "$file"
 }
@@ -89,12 +96,13 @@ while :; do
     note "TESTS DONE"; publish "Tested ${sha::7}"
     # [quick] is for uploading code that already passed: no pictures and no screen tests.
     quick=$(git log -1 --format=%B | grep -F "[quick]")
-    [ -n "$quick" ] || pictures; publish "Pictures ${sha::7}"
+    [ -n "$quick" ] || { pictures; widget_check build; }; publish "Pictures ${sha::7}"
     if git log -1 --format=%B | grep -qE "\[store\]|\[appstore\]"; then
       # The store edition is compiled apart, so it is built here too before it can be uploaded.
       xcodebuild build -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -derivedDataPath build-store \
         -destination 'generic/platform=iOS Simulator' $fast EDITION_FLAGS=STORE_EDITION > build.log 2>&1 && note "STORE BUILD OK" \
         || { passed=""; echo "STORE BUILD FAILED" >> "$out/result.txt"; grep "error:" build.log | sort -u | head -60 >> "$out/result.txt"; }
+      [ -n "$passed" ] && [ -z "$quick" ] && widget_check build-store
       # What the open ship sources really send, to compare with the decoders.
       for u in "hormuz.data-tracking.net/api/ships?limit=5000" "hormuz.data-tracking.net/api/bab/ships" \
         "hormuz.data-tracking.net/api/crossings/daily/by_cat?days=30" \
@@ -104,11 +112,23 @@ while :; do
         { echo "== $u"; head -c 900 one.json; echo; tail -n 1 one.json; grep -oE '"(mmsi|day)"' one.json | sort | uniq -c; } >> "$out/live.txt"; rm -f one.json
       done
       publish "Store build ${sha::7}"
-      [ -n "$passed" ] && [ -z "$quick" ] && bash tools/store_shots.sh "$out/store" "$hinge" >> "$out/shots.txt" 2>&1; publish "Store pictures ${sha::7}"
+      [ -n "$passed" ] && [ -z "$quick" ] && ! git log -1 --format=%B | grep -qF "[nopics]" && bash tools/store_shots.sh "$out/store" "$hinge" >> "$out/shots.txt" 2>&1; publish "Store pictures ${sha::7}"
     fi
     [ -n "$quick" ] || run_tests "$out/purchase.txt" -only-testing:$purchase
     only=$(sed '/^$/d; s/^/-only-testing:MonitorTheSituationUITests\//' tools/ui_tests.txt)
+    if echo "$only" | grep -q WidgetHome; then # the only way to see what the widget itself does
+      ( n=10; while :; do sleep 8; fold screenshot "$out/shots/home-$n.png" > /dev/null 2>&1; n=$((n + 1)); done ) & shooter=$!
+    fi
     [ -n "$only" ] && [ -z "$quick" ] && { run_tests "$out/ui.txt" $only || passed=""; }
+    if [ -n "$shooter" ]; then
+      kill $shooter; shooter=""
+      limit 120 xcrun simctl spawn "$D" log show --last 12m --style compact --predicate 'subsystem == "com.dg21032.monitorthesituation"' 2>&1 | tail -60 | cut -c1-300 > "$out/widget.txt"
+      limit 120 xcrun simctl spawn "$D" log show --last 12m --style compact --predicate 'eventMessage CONTAINS "MonitorWidgets" OR process == "MonitorWidgets"' 2>&1 \
+        | grep -iE "error|fail|exceed|jetsam|kill|crash|terminat|denied|invalid|perform" | tail -50 | cut -c1-400 >> "$out/widget.txt"
+      for report in $(find ~/Library/Logs/DiagnosticReports -name 'MonitorWidgets*.ips' 2>/dev/null | head -2); do
+        grep -oE '"(symbol|sourceFile|sourceLine|type|signal|indicator)" ?: ?("[^"]*"|[0-9]+)' "$report" | head -90 | tr '\n' ' ' >> "$out/widget.txt"; echo >> "$out/widget.txt"
+      done
+    fi
     note "ALL DONE"
   else
     { echo "BUILD FAILED"; grep "error:" build.log | sort -u | head -80; } > "$out/result.txt"

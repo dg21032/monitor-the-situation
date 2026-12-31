@@ -77,6 +77,9 @@ struct MonitorTheSituationApp: App {
         _traffic = State(initialValue: traffic)
         UNUserNotificationCenter.current().delegate = notifications
         ProStore.shared.start()
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "widgetCheck") { Task { await WidgetFetcher.checkStarters() } }
+        #endif
     }
 
     var body: some Scene {

@@ -78,6 +78,47 @@ final class WidgetFetcherTests: XCTestCase {
         let result = await fetcher(Feeds(fails: true)).load(WidgetRecipe(board: board, sources: [], previous: nil), onto: before, now: now)
         XCTAssertEqual(result.entry.headline, "Old headline")
         XCTAssertEqual(result.entry.updatedAt, before.updatedAt)
+        XCTAssertEqual(result.entry.problem, "Source busy")
+    }
+
+    func testOutletsThisEditionLacksNeverEmptyAWidget() async {
+        var board = Board(name: "Test", code: "TST", symbol: "star", kind: .standing, modules: [Module(title: "News", kind: .feed)])
+        board.modules[0].config.sourceIDs = ["an-outlet-that-is-gone"]
+        var before = entry(board)
+        before.stories = [WidgetBook.Story(title: "Kept", status: "New", outlets: 1, isMoving: true)]
+        let recipe = WidgetRecipe(board: board, sources: SourceCatalog.builtIn, previous: nil)
+        let result = await fetcher(Feeds()).load(recipe, onto: before, now: now)
+        XCTAssertEqual(result.entry, before)
+    }
+
+    func testABusySearchCostsOnlyItsOwnStories() async {
+        struct Quakes: HazardProviding {
+            func hazards() async throws -> [SignalItem] {
+                [SignalItem(id: "q", kind: .hazard, title: "M 6.1 earthquake, 40 km south of Hualien", sourceID: "usgs", sourceName: "USGS",
+                            publishedAt: Date(timeIntervalSince1970: 1_799_999_000), latitude: 23, longitude: 121, magnitude: 6.1)]
+            }
+        }
+        var board = board()
+        board.modules.append(Module(title: "Map", kind: .hazards))
+        var before = entry(board)
+        before.stories = [WidgetBook.Story(title: "Kept", status: "New", outlets: 1, isMoving: true)]
+        let fetcher = WidgetFetcher(feeds: Feeds(fails: true), market: Market(), hazards: Quakes(), vessels: Ships())
+        let result = await fetcher.load(WidgetRecipe(board: board, sources: [], previous: nil), onto: before, now: now)
+        XCTAssertEqual(result.entry.stories.count, 2)
+        XCTAssertEqual(result.entry.stories.last?.title, "Kept")
+        XCTAssertNil(result.entry.problem)
+        XCTAssertEqual(result.entry.updatedAt, now)
+        XCTAssertNil(result.recipe.previous, "Half a board is no baseline")
+    }
+
+    func testAQuietSpellKeepsTheLastStories() async {
+        let board = board()
+        var before = entry(board)
+        before.stories = [WidgetBook.Story(title: "Kept", status: "New", outlets: 1, isMoving: true)]
+        let result = await fetcher(Feeds(found: [])).load(WidgetRecipe(board: board, sources: [], previous: nil), onto: before, now: now)
+        XCTAssertEqual(result.entry.headline, "Old headline")
+        XCTAssertEqual(result.entry.stories, before.stories)
+        XCTAssertEqual(result.entry.updatedAt, now, "The check itself worked")
     }
 
     func testAShipBoardCountsTankers() async {
