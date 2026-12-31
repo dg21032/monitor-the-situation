@@ -90,25 +90,3 @@ struct TileMessage: View {
         .padding(10)
     }
 }
-
-enum Fmt {
-    static func price(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(abs(value) < 1 ? 4 : 2)))
-    }
-    static func percent(_ value: Double) -> String { String(format: "%+.2f%%", value) }
-    static func signed(_ value: Double) -> String {
-        (value >= 0 ? "+" : "−") + abs(value).formatted(.number.precision(.fractionLength(2)))
-    }
-    static func money(_ value: Double, _ code: String = "USD") -> String { value.formatted(.currency(code: code)) }
-    /// "now", "4m", "3h", "2d"
-    static func age(_ date: Date, now: Date = .now) -> String {
-        let seconds = max(0, now.timeIntervalSince(date))
-        switch seconds {
-        case ..<60: return "now"
-        case ..<3600: return "\(Int(seconds / 60))m"
-        case ..<86400: return "\(Int(seconds / 3600))h"
-        default: return "\(Int(seconds / 86400))d"
-        }
-    }
-    static func clock(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
-}

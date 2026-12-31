@@ -55,9 +55,46 @@
 		A10000000000000000000041 /* MonitorWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MonitorWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		A1000000000000000000004F /* App files the widgets use too */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Analysis/RulesAnalyzer.swift,
+				Analysis/StoryClusterer.swift,
+				Analysis/TrafficAnalyzer.swift,
+				Core/Company.swift,
+				Core/Contracts.swift,
+				Core/EconomicEvent.swift,
+				Core/Edition.swift,
+				Core/FeedSource.swift,
+				Core/Format.swift,
+				Core/Models.swift,
+				Core/Traffic.swift,
+				Core/WorldMarkets.swift,
+				Services/FeedClient.swift,
+				Services/FinnhubClient.swift,
+				Services/GDELTClient.swift,
+				Services/HTTP.swift,
+				Services/HazardClient.swift,
+				Services/KeychainStore.swift,
+				Services/MarketClient.swift,
+				Services/OpenMarketClient.swift,
+				Services/OpenShipClients.swift,
+				Services/RSSParser.swift,
+				Services/TransitClient.swift,
+				Services/VesselClient.swift,
+				Services/VolumeClient.swift,
+			);
+			target = A10000000000000000000049 /* MonitorWidgets */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A10000000000000000000012 /* MonitorTheSituation */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A1000000000000000000004F /* App files the widgets use too */,
+			);
 			path = MonitorTheSituation;
 			sourceTree = "<group>";
 		};

@@ -1,32 +1,5 @@
 import SwiftUI
 
-/// How the world markets screen writes its figures.
-enum WorldFormat {
-    static func value(_ price: Double, symbol: String, isYield: Bool) -> String {
-        if isYield { return String(format: "%.2f%%", price) }
-        // Exchange rates near 1 need four places to show a move.
-        if symbol.hasSuffix("=X"), abs(price) < 20 { return String(format: "%.4f", price) }
-        return Fmt.price(price)
-    }
-
-    /// A yield's change in basis points. One point of yield is 100 basis points.
-    static func basisPoints(_ change: Double) -> Double {
-        let tenths = (change * 1000).rounded()
-        return tenths == 0 ? 0 : tenths / 10
-    }
-
-    static func change(_ quote: Quote, isYield: Bool) -> String {
-        guard isYield else { return Fmt.percent(quote.changePercent) }
-        let points = basisPoints(quote.change)
-        return points == 0 ? "0.0 bp" : String(format: "%+.1f bp", points)
-    }
-
-    /// The number whose sign picks the color, so a change shown as zero is not colored.
-    static func direction(_ quote: Quote, isYield: Bool) -> Double {
-        isYield ? basisPoints(quote.change) : quote.change
-    }
-}
-
 private struct WorldRow: Identifiable {
     let id: String
     let name: String
