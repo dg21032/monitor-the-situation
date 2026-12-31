@@ -200,6 +200,14 @@ platform :ios do
       UI.message("#{p['attributes'].slice('productId', 'state')} versions: #{(call.("Get", "v2/inAppPurchases/#{p['id']}/versions")[1]['data'] || []).map { |v| [v['type'], v['attributes']] }}")
     end
     call.("Get", "v1/reviewSubmissions?filter[app]=#{app}&filter[platform]=IOS")[1]["data"].to_a.each { |s| UI.message("Submission: #{s['attributes'].slice('state', 'submittedDate')}") }
+    # Apple's API doesn't show agreements. Paid products already on sale in this account are the nearest sign.
+    must.(call.("Get", "v1/apps?limit=50"))["data"].each do |other|
+      _, versions = call.("Get", "v1/apps/#{other['id']}/appStoreVersions?limit=3")
+      states = (versions["data"] || []).map { |v| v["attributes"].values_at("versionString", "appVersionState").join(" ") }
+      _, groups = call.("Get", "v1/apps/#{other['id']}/subscriptionGroups")
+      paid = (groups["data"] || []).flat_map { |g| call.("Get", "v1/subscriptionGroups/#{g['id']}/subscriptions")[1]["data"] || [] }.map { |x| x["attributes"]["state"] }
+      UI.message("Account app #{other['id'] == app ? '(this one)' : '(other)'}: versions #{states}, subscriptions #{paid}")
+    end
   end
 
   desc "Fill in the App Store forms from fastlane/store and upload the screenshots. Doesn't submit anything."
