@@ -176,7 +176,9 @@ struct BoardWidgetView: View {
 
     private func age(_ entry: WidgetBook.Entry) -> some View {
         Group {
-            if let date = entry.updatedAt {
+            if let problem = entry.problem {
+                Text(problem).foregroundStyle(color(paint.caution))
+            } else if let date = entry.updatedAt {
                 Text(date, style: .time)
             } else {
                 Text("Not loaded")

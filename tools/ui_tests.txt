@@ -1,1 +1,1 @@
-WidgetHomeTests
+SmokeUITests

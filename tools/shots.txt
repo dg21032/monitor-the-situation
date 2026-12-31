@@ -1,1 +1,1 @@
-fav 12 -board FAV
+fav 10 -board FAV

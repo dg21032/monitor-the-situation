@@ -75,7 +75,7 @@ actor WidgetFetcher {
     private static let log = Logger(subsystem: "com.dg21032.monitorthesituation", category: "widget")
 
     /// Steps and remaining memory, because iOS ends a widget that uses too much. Never headlines or symbols.
-    private static func note(_ step: String) {
+    static func note(_ step: String) {
         let left = os_proc_available_memory() / 1_048_576
         log.notice("\(step, privacy: .public), \(left, privacy: .public) MB left")
     }
@@ -126,14 +126,25 @@ actor WidgetFetcher {
     }
 
     func load(_ recipe: WidgetRecipe, onto entry: WidgetBook.Entry, now: Date = .now) async -> (entry: WidgetBook.Entry, recipe: WidgetRecipe) {
-        async let stories = Self.within(Self.limit) { await self.items(recipe) }
+        let hasStories = !recipe.storyModules.isEmpty
+        async let stories = Self.within(Self.limit) { () -> Result<[SignalItem], ServiceError>? in
+            guard hasStories else { return nil }
+            do { return .success(try await self.items(recipe)) } catch { return .failure(error as? ServiceError ?? .noData) }
+        }
         async let prices = Self.within(Self.limit) { await self.quotes(Array(recipe.board.symbols.prefix(4))) }
         async let ships = Self.within(Self.limit) { await self.shipNote(recipe.board, entry: entry, now: now) }
 
         var next = entry
         var kept = recipe
         let quotes = await prices ?? [:]
-        let found = await stories.flatMap { $0 }
+        var found: [SignalItem]?
+        next.problem = nil
+        switch await stories {
+        case .some(.some(.success(let items))): found = items
+        case .some(.some(.failure(let error))): next.problem = error == .badStatus(429) ? "Source busy" : "Couldn't load"
+        case .some(.none): break
+        case .none: next.problem = "Too slow"
+        }
         Self.note("\(found?.count ?? -1) stories, \(quotes.count) prices")
         if let found {
             let previous = recipe.previous
@@ -161,20 +172,19 @@ actor WidgetFetcher {
             }
         }
         // The time on the widget is the time of its stories. Without a story module, it's the time of its prices.
-        if found != nil || (recipe.storyModules.isEmpty && !quotes.isEmpty) { next.updatedAt = now }
+        if found != nil || (!hasStories && !quotes.isEmpty) { next.updatedAt = now }
         return (next, kept)
     }
 
     // MARK: Loading
 
-    /// Nil when any part failed, so a half-loaded board never replaces a whole one.
-    private func items(_ recipe: WidgetRecipe) async -> [SignalItem]? {
+    /// Throws when any part failed, so a half-loaded board never replaces a whole one.
+    private func items(_ recipe: WidgetRecipe) async throws -> [SignalItem] {
         let modules = recipe.storyModules
-        guard !modules.isEmpty else { return nil }
         let needsAll = Edition.isStore && modules.contains { $0.kind == .situation }
         let loaded = await sourceItems(recipe.sources)
         Self.note("\(loaded?.count ?? 0) of \(recipe.sources.count) feeds")
-        if loaded == nil, modules.contains(where: { $0.kind == .feed || $0.kind == .media }) { return nil }
+        if loaded == nil, modules.contains(where: { $0.kind == .feed || $0.kind == .media }) { throw ServiceError.offline }
         let held = loaded ?? [:]
 
         var byID: [String: SignalItem] = [:]
@@ -190,7 +200,7 @@ actor WidgetFetcher {
                     part = try await feeds.search(module.config.query)
                 } catch {
                     Self.note("search failed: \(error)")
-                    return nil
+                    throw error
                 }
                 if needsAll {
                     let terms = TermMatch.terms(in: module.config.query)
@@ -203,7 +213,7 @@ actor WidgetFetcher {
                     part = try await hazards.hazards()
                 } catch {
                     Self.note("hazards failed: \(error)")
-                    return nil
+                    throw error
                 }
             default:
                 break

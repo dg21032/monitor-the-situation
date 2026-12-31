@@ -32,6 +32,8 @@ struct WidgetBook: Codable, Equatable, Sendable {
         var figures: [Figure]
         /// One line on ships and planes, or the largest recent quake.
         var note: String
+        /// Why the last try by a widget brought no stories, such as "Source busy". Nil when it worked.
+        var problem: String?
         /// When a widget last counted ships by itself.
         var shipsAt: Date?
         var url: URL? { URL(string: "mts://board/\(id.uuidString)") }

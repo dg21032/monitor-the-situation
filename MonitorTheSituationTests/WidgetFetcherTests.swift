@@ -78,6 +78,7 @@ final class WidgetFetcherTests: XCTestCase {
         let result = await fetcher(Feeds(fails: true)).load(WidgetRecipe(board: board, sources: [], previous: nil), onto: before, now: now)
         XCTAssertEqual(result.entry.headline, "Old headline")
         XCTAssertEqual(result.entry.updatedAt, before.updatedAt)
+        XCTAssertEqual(result.entry.problem, "Source busy")
     }
 
     func testOutletsThisEditionLacksNeverEmptyAWidget() async {

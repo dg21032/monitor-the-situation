@@ -39,6 +39,13 @@ pictures() {
   done
 }
 
+# Loads every starter board the way a widget does, with live sources. $1 is the folder of the build.
+widget_check() {
+  xcrun simctl boot "$D" 2> /dev/null; limit 60 xcrun simctl install "$D" "$1/Build/Products/Debug-iphonesimulator/MonitorTheSituation.app"
+  limit 60 xcrun simctl launch --terminate-running-process "$D" $APP -skipIntro YES -widgetCheck YES > /dev/null; sleep 90
+  limit 120 xcrun simctl spawn "$D" log show --last 2m --style compact --predicate 'subsystem == "com.dg21032.monitorthesituation"' 2>/dev/null | grep -E "CHECK|failed" | cut -c1-260 >> "$out/check.txt"
+}
+
 # macOS has no timeout command.
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 run_tests() { # destination file, then -only-testing arguments
@@ -89,12 +96,13 @@ while :; do
     note "TESTS DONE"; publish "Tested ${sha::7}"
     # [quick] is for uploading code that already passed: no pictures and no screen tests.
     quick=$(git log -1 --format=%B | grep -F "[quick]")
-    [ -n "$quick" ] || pictures; publish "Pictures ${sha::7}"
+    [ -n "$quick" ] || { pictures; widget_check build; }; publish "Pictures ${sha::7}"
     if git log -1 --format=%B | grep -qE "\[store\]|\[appstore\]"; then
       # The store edition is compiled apart, so it is built here too before it can be uploaded.
       xcodebuild build -project MonitorTheSituation.xcodeproj -scheme MonitorTheSituation -derivedDataPath build-store \
         -destination 'generic/platform=iOS Simulator' $fast EDITION_FLAGS=STORE_EDITION > build.log 2>&1 && note "STORE BUILD OK" \
         || { passed=""; echo "STORE BUILD FAILED" >> "$out/result.txt"; grep "error:" build.log | sort -u | head -60 >> "$out/result.txt"; }
+      [ -n "$passed" ] && [ -z "$quick" ] && widget_check build-store
       # What the open ship sources really send, to compare with the decoders.
       for u in "hormuz.data-tracking.net/api/ships?limit=5000" "hormuz.data-tracking.net/api/bab/ships" \
         "hormuz.data-tracking.net/api/crossings/daily/by_cat?days=30" \
@@ -104,7 +112,7 @@ while :; do
         { echo "== $u"; head -c 900 one.json; echo; tail -n 1 one.json; grep -oE '"(mmsi|day)"' one.json | sort | uniq -c; } >> "$out/live.txt"; rm -f one.json
       done
       publish "Store build ${sha::7}"
-      [ -n "$passed" ] && [ -z "$quick" ] && bash tools/store_shots.sh "$out/store" "$hinge" >> "$out/shots.txt" 2>&1; publish "Store pictures ${sha::7}"
+      [ -n "$passed" ] && [ -z "$quick" ] && ! git log -1 --format=%B | grep -qF "[nopics]" && bash tools/store_shots.sh "$out/store" "$hinge" >> "$out/shots.txt" 2>&1; publish "Store pictures ${sha::7}"
     fi
     [ -n "$quick" ] || run_tests "$out/purchase.txt" -only-testing:$purchase
     only=$(sed '/^$/d; s/^/-only-testing:MonitorTheSituationUITests\//' tools/ui_tests.txt)
