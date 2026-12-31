@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import os
 import WidgetKit
 
 /// What a widget needs to load a board by itself: its topics, feeds and symbols. Never holdings or notes.
@@ -56,6 +57,13 @@ actor WidgetFetcher {
     private let hazards: any HazardProviding
     private let vessels: any VesselProviding
     private var running: [UUID: Task<Void, Never>] = [:]
+    private static let log = Logger(subsystem: "com.dg21032.monitorthesituation", category: "widget")
+
+    /// Steps and remaining memory, because iOS ends a widget that uses too much. Never headlines or symbols.
+    private static func note(_ step: String) {
+        let left = os_proc_available_memory() / 1_048_576
+        log.notice("\(step, privacy: .public), \(left, privacy: .public) MB left")
+    }
 
     init(feeds: any FeedProviding = FeedClient(), market: (any QuoteProviding)? = nil,
          hazards: any HazardProviding = HazardClient(), vessels: (any VesselProviding)? = nil) {
@@ -76,17 +84,26 @@ actor WidgetFetcher {
             await already.value
             return
         }
-        guard let entry = SharedBox.load()?.boards.first(where: { $0.id == id }), let recipe = SharedBox.recipe(id) else { return }
-        if let last = entry.updatedAt, Date.now.timeIntervalSince(last) < (isAsked ? 60 : Self.freshFor) { return }
+        Self.note(isAsked ? "asked" : "timeline")
+        guard let entry = SharedBox.load()?.boards.first(where: { $0.id == id }), let recipe = SharedBox.recipe(id) else {
+            Self.note("no recipe")
+            return
+        }
+        if let last = entry.updatedAt, Date.now.timeIntervalSince(last) < (isAsked ? 60 : Self.freshFor) {
+            Self.note("still fresh")
+            return
+        }
         let task = Task {
             let result = await self.load(recipe, onto: entry)
+            Self.note("loaded, stories \(result.entry.updatedAt != entry.updatedAt ? "new" : "kept")")
             guard result.entry != entry else { return }
             // Read again, because the app may have written meanwhile.
             guard var book = SharedBox.load(), let place = book.boards.firstIndex(where: { $0.id == id }) else { return }
             if let newer = book.boards[place].updatedAt, newer > (result.entry.updatedAt ?? .distantPast) { return }
             book.boards[place] = result.entry
-            SharedBox.save(book)
+            let isSaved = SharedBox.save(book)
             SharedBox.save(result.recipe)
+            Self.note("saved \(isSaved)")
         }
         running[id] = task
         await task.value
@@ -102,6 +119,7 @@ actor WidgetFetcher {
         var kept = recipe
         let quotes = await prices ?? [:]
         let found = await stories.flatMap { $0 }
+        Self.note("\(found?.count ?? -1) stories, \(quotes.count) prices")
         if let found {
             let previous = recipe.previous
             let fresh = Set(found.filter { $0.publishedAt > (previous?.createdAt ?? .distantPast) }.map(\.id))
@@ -137,6 +155,7 @@ actor WidgetFetcher {
         guard !modules.isEmpty else { return nil }
         let needsAll = Edition.isStore && modules.contains { $0.kind == .situation }
         let loaded = await sourceItems(recipe.sources)
+        Self.note("\(loaded?.count ?? 0) of \(recipe.sources.count) feeds")
         if loaded == nil, !recipe.sources.isEmpty, modules.contains(where: { $0.kind == .feed || $0.kind == .media }) { return nil }
         let held = loaded ?? [:]
 
@@ -152,8 +171,12 @@ actor WidgetFetcher {
                 let terms = module.kind == .media ? TermMatch.terms(in: module.config.query) : []
                 if !terms.isEmpty { part = part.filter { TermMatch.matches($0, terms) } }
             case .situation where !module.config.query.isEmpty:
-                guard let found = try? await feeds.search(module.config.query) else { return nil }
-                part = found
+                do {
+                    part = try await feeds.search(module.config.query)
+                } catch {
+                    Self.note("search failed: \(error)")
+                    return nil
+                }
                 if needsAll {
                     let terms = TermMatch.terms(in: module.config.query)
                     part += held.values.joined().filter { (item: SignalItem) -> Bool in
@@ -161,8 +184,12 @@ actor WidgetFetcher {
                     }
                 }
             case .hazards:
-                guard let found = try? await hazards.hazards() else { return nil }
-                part = found
+                do {
+                    part = try await hazards.hazards()
+                } catch {
+                    Self.note("hazards failed: \(error)")
+                    return nil
+                }
             default:
                 break
             }

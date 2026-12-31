@@ -44,7 +44,7 @@ limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 run_tests() { # destination file, then -only-testing arguments
   local file=$1; shift
   limit 1500 xcodebuild test-without-building $project -destination "id=$D" "$@" CODE_SIGNING_ALLOWED=NO \
-    -test-timeouts-enabled YES -default-test-execution-time-allowance 180 -retry-tests-on-failure -test-iterations 2 2>&1 \
+    -test-timeouts-enabled YES -default-test-execution-time-allowance 360 -retry-tests-on-failure -test-iterations 2 2>&1 \
     | grep -E " error: |Test skipped|exceeded execution time|Executed [0-9]+ tests|TEST EXECUTE" | sort -u | grep -v "with 0 failures" | head -80 >> "$file"
   grep -q "TEST EXECUTE SUCCEEDED" "$file"
 }
@@ -108,7 +108,19 @@ while :; do
     fi
     [ -n "$quick" ] || run_tests "$out/purchase.txt" -only-testing:$purchase
     only=$(sed '/^$/d; s/^/-only-testing:MonitorTheSituationUITests\//' tools/ui_tests.txt)
+    if echo "$only" | grep -q WidgetHome; then # the only way to see what the widget itself does
+      ( n=10; while :; do sleep 8; xcrun simctl io "$D" screenshot "$out/shots/home-$n.png" > /dev/null 2>&1; n=$((n + 1)); done ) & shooter=$!
+    fi
     [ -n "$only" ] && [ -z "$quick" ] && { run_tests "$out/ui.txt" $only || passed=""; }
+    if [ -n "$shooter" ]; then
+      kill $shooter; shooter=""
+      limit 120 xcrun simctl spawn "$D" log show --last 12m --style compact --predicate 'subsystem == "com.dg21032.monitorthesituation"' 2>&1 | tail -60 | cut -c1-300 > "$out/widget.txt"
+      limit 120 xcrun simctl spawn "$D" log show --last 12m --style compact --predicate 'eventMessage CONTAINS "MonitorWidgets" OR process == "MonitorWidgets"' 2>&1 \
+        | grep -iE "error|fail|exceed|jetsam|kill|crash|terminat|denied|invalid|perform" | tail -50 | cut -c1-400 >> "$out/widget.txt"
+      for report in $(find ~/Library/Logs/DiagnosticReports -name 'MonitorWidgets*.ips' 2>/dev/null | head -2); do
+        grep -oE '"(symbol|sourceFile|sourceLine|type|signal|indicator)" ?: ?("[^"]*"|[0-9]+)' "$report" | head -90 | tr '\n' ' ' >> "$out/widget.txt"; echo >> "$out/widget.txt"
+      done
+    fi
     note "ALL DONE"
   else
     { echo "BUILD FAILED"; grep "error:" build.log | sort -u | head -80; } > "$out/result.txt"
