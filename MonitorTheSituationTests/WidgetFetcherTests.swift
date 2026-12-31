@@ -40,7 +40,7 @@ final class WidgetFetcherTests: XCTestCase {
         topic.config.query = "tanker"
         var prices = Module(title: "Prices", kind: .watchlist)
         prices.config.symbols = ["AAA", "BBB"]
-        return Board(name: "Test", code: "TST", symbol: "ferry", kind: .fixed, modules: [notes, topic, prices, Module(title: "Holdings", kind: .portfolio)])
+        return Board(name: "Test", code: "TST", symbol: "ferry", kind: .standing, modules: [notes, topic, prices, Module(title: "Holdings", kind: .portfolio)])
     }
 
     private func entry(_ board: Board) -> WidgetBook.Entry {
