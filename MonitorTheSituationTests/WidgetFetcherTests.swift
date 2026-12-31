@@ -80,6 +80,26 @@ final class WidgetFetcherTests: XCTestCase {
         XCTAssertEqual(result.entry.updatedAt, before.updatedAt)
     }
 
+    func testOutletsThisEditionLacksNeverEmptyAWidget() async {
+        var board = Board(name: "Test", code: "TST", symbol: "star", kind: .standing, modules: [Module(title: "News", kind: .feed)])
+        board.modules[0].config.sourceIDs = ["an-outlet-that-is-gone"]
+        var before = entry(board)
+        before.stories = [WidgetBook.Story(title: "Kept", status: "New", outlets: 1, isMoving: true)]
+        let recipe = WidgetRecipe(board: board, sources: SourceCatalog.builtIn, previous: nil)
+        let result = await fetcher(Feeds()).load(recipe, onto: before, now: now)
+        XCTAssertEqual(result.entry, before)
+    }
+
+    func testAQuietSpellKeepsTheLastStories() async {
+        let board = board()
+        var before = entry(board)
+        before.stories = [WidgetBook.Story(title: "Kept", status: "New", outlets: 1, isMoving: true)]
+        let result = await fetcher(Feeds(found: [])).load(WidgetRecipe(board: board, sources: [], previous: nil), onto: before, now: now)
+        XCTAssertEqual(result.entry.headline, "Old headline")
+        XCTAssertEqual(result.entry.stories, before.stories)
+        XCTAssertEqual(result.entry.updatedAt, now, "The check itself worked")
+    }
+
     func testAShipBoardCountsTankers() async {
         var board = board()
         board.modules.append(Module(title: "Ships", kind: .traffic))

@@ -109,7 +109,7 @@ while :; do
     [ -n "$quick" ] || run_tests "$out/purchase.txt" -only-testing:$purchase
     only=$(sed '/^$/d; s/^/-only-testing:MonitorTheSituationUITests\//' tools/ui_tests.txt)
     if echo "$only" | grep -q WidgetHome; then # the only way to see what the widget itself does
-      ( n=10; while :; do sleep 8; xcrun simctl io "$D" screenshot "$out/shots/home-$n.png" > /dev/null 2>&1; n=$((n + 1)); done ) & shooter=$!
+      ( n=10; while :; do sleep 8; fold screenshot "$out/shots/home-$n.png" > /dev/null 2>&1; n=$((n + 1)); done ) & shooter=$!
     fi
     [ -n "$only" ] && [ -z "$quick" ] && { run_tests "$out/ui.txt" $only || passed=""; }
     if [ -n "$shooter" ]; then

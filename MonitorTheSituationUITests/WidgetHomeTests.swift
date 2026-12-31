@@ -38,8 +38,14 @@ final class WidgetHomeTests: XCTestCase {
 
         sleep(50) // Until the app's own load is more than a minute old.
         let refresh = home.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Refresh'")).firstMatch
-        XCTAssertTrue(refresh.waitForExistence(timeout: 20), "No refresh button")
-        refresh.tap()
+        if refresh.waitForExistence(timeout: 10) {
+            refresh.tap()
+        } else {
+            // The Home Screen can hide what is inside a widget. On a small one, the arrow is in the lower left, by the time.
+            let widget = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Awareness' OR identifier CONTAINS[c] 'widget'")).firstMatch
+            XCTAssertTrue(widget.exists, "No widget on the Home Screen")
+            widget.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.86)).tap()
+        }
         sleep(40)
     }
 }

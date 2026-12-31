@@ -11,7 +11,6 @@ struct WidgetRecipe: Codable, Equatable, Sendable {
     var previous: SitRep?
 
     private static let loadable: Set<ModuleKind> = [.watchlist, .chart, .feed, .media, .situation, .hazards, .traffic]
-    private static let story: Set<ModuleKind> = [.feed, .media, .situation, .hazards]
 
     /// Added by the user, whatever category they gave it.
     static func isCustom(_ source: FeedSource) -> Bool { !SourceCatalog.builtIn.contains { $0.id == source.id } }
@@ -30,7 +29,23 @@ struct WidgetRecipe: Codable, Equatable, Sendable {
         self.previous = previous.map(Self.trimmed)
     }
 
-    var storyModules: [Module] { board.modules.filter { Self.story.contains($0.kind) } }
+    /// The modules that can load stories. A feed module whose outlets this edition doesn't have can't.
+    var storyModules: [Module] {
+        board.modules.filter { (module: Module) -> Bool in
+            switch module.kind {
+            case .hazards: return true
+            case .situation: return !module.config.query.isEmpty
+            case .feed, .media: return !sources(of: module).isEmpty
+            default: return false
+            }
+        }
+    }
+
+    func sources(of module: Module) -> [FeedSource] {
+        let named = Set(module.config.sourceIDs)
+        let takesCustom = named.contains(SourceCatalog.allCustom)
+        return sources.filter { named.contains($0.id) || (takesCustom && Self.isCustom($0)) }
+    }
 
     static func trimmed(_ report: SitRep) -> SitRep {
         var short = report
@@ -125,11 +140,14 @@ actor WidgetFetcher {
             let fresh = Set(found.filter { $0.publishedAt > (previous?.createdAt ?? .distantPast) }.map(\.id))
             let report = RulesAnalyzer().analyze(AnalysisInput(board: recipe.board, items: found, newItemIDs: fresh, sources: recipe.sources,
                                                                quotes: Array(quotes.values), positions: [], previous: previous, now: now))
-            next.headline = report.headline
-            next.stories = WidgetBook.stories(report)
-            if previous != nil { next.newCount += fresh.count }
+            // A quiet spell says nothing new, so what the widget showed stays.
+            if !report.developments.isEmpty || entry.stories.isEmpty {
+                next.headline = report.headline
+                next.stories = WidgetBook.stories(report)
+                if previous != nil { next.newCount += fresh.count }
+                kept.previous = WidgetRecipe.trimmed(report)
+            }
             next.note = WidgetBook.quakeNote(found, now: now)
-            kept.previous = WidgetRecipe.trimmed(report)
         }
         if !quotes.isEmpty { next.figures = WidgetBook.figures(recipe.board.symbols, quotes: quotes, else: entry.figures) }
         if recipe.board.modules.contains(where: { $0.kind == .traffic }) {
@@ -156,7 +174,7 @@ actor WidgetFetcher {
         let needsAll = Edition.isStore && modules.contains { $0.kind == .situation }
         let loaded = await sourceItems(recipe.sources)
         Self.note("\(loaded?.count ?? 0) of \(recipe.sources.count) feeds")
-        if loaded == nil, !recipe.sources.isEmpty, modules.contains(where: { $0.kind == .feed || $0.kind == .media }) { return nil }
+        if loaded == nil, modules.contains(where: { $0.kind == .feed || $0.kind == .media }) { return nil }
         let held = loaded ?? [:]
 
         var byID: [String: SignalItem] = [:]
@@ -164,10 +182,7 @@ actor WidgetFetcher {
             var part: [SignalItem] = []
             switch module.kind {
             case .feed, .media:
-                let named = Set(module.config.sourceIDs)
-                let takesCustom = named.contains(SourceCatalog.allCustom)
-                let wanted = recipe.sources.filter { named.contains($0.id) || (takesCustom && WidgetRecipe.isCustom($0)) }
-                part = wanted.flatMap { held[$0.id] ?? [] }
+                part = recipe.sources(of: module).flatMap { held[$0.id] ?? [] }
                 let terms = module.kind == .media ? TermMatch.terms(in: module.config.query) : []
                 if !terms.isEmpty { part = part.filter { TermMatch.matches($0, terms) } }
             case .situation where !module.config.query.isEmpty:
